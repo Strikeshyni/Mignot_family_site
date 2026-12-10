@@ -1,118 +1,178 @@
 .genealogy-app {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  overflow: hidden;
-}
-
-/* Wrapper côte-à-côte (Desktop par défaut) */
-.genealogy-content {
-  display: flex;
-  flex-direction: row; /* Disposition horizontale */
-  flex: 1;
   width: 100%;
+  height: 100%; /* et non 100vh : sinon le bas passe sous l'écran à cause du menu */
   overflow: hidden;
-  position: relative;
 }
 
-/* Le graphe prend tout l'espace disponible et rétrécit dynamiquement */
-.network-container {
-  flex: 1;
-  min-width: 0;
-  min-height: 0; /* Important pour que le SVG rétrécisse en colonne */
-  height: 100%;
-  overflow: hidden;
-  user-select: none;
-  touch-action: none;
-}
-
-/* Panneau latéral rétractable (Version Bureau) */
-.detail-panel {
-  width: 0;
-  height: 100%;
-  background: #f7f3ec;
-  border-left: 0px solid #dcd3c5;
-  box-shadow: -8px 0 30px rgba(59, 45, 40, 0.08);
-  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-left-width 0.3s ease;
-  overflow: hidden;
-  box-sizing: border-box;
-  flex-shrink: 0;
-}
-
-.detail-panel.open {
-  width: 360px;
-  border-left-width: 1px;
-}
-
-.detail-panel-inner {
-  width: 360px;
-  height: 90%; /* Remplacé 90% par 100% pour un scroll fluide sur toute la hauteur */
-  padding: 24px;
-  box-sizing: border-box;
+/* --- Barre de recherche --- */
+.sub-controls {
   display: flex;
-  flex-direction: column;
-  gap: 20px;
-  position: relative;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #f1ebd8;
+  border-bottom: 1px solid #e2d7c5;
+}
+
+.search-box { position: relative; flex: 1; max-width: 380px; min-width: 0; }
+
+.search-input,
+.select-input {
+  height: 40px;
+  background: #ffffff;
+  border: 1px solid #d4c8b8;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 16px; /* en dessous de 16px, l'iPhone zoome sur le champ */
+  color: #3b2d28;
+}
+
+.search-input { width: 100%; }
+.select-input { max-width: 42%; }
+
+.search-results {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid #d4c8b8;
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(59, 45, 40, 0.18);
+  max-height: 50vh;
   overflow-y: auto;
 }
 
-/* --- NOUVEAU : VERSION MOBILE / PETITS ÉCRANS --- */
-@media (max-width: 800px) {
-  .genealogy-content {
-    flex-direction: column; /* Empile le graphe et le panneau verticalement */
-  }
-
-  .detail-panel {
-    width: 100%;
-    height: 0; /* Fermé par défaut via la hauteur */
-    border-left: none; /* Supprime la bordure latérale */
-    border-top: 0px solid #dcd3c5;
-    box-shadow: 0 -8px 30px rgba(59, 45, 40, 0.08); /* L'ombre pointe vers le haut */
-    
-    /* On change la transition pour animer la hauteur au lieu de la largeur */
-    transition: height 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-top-width 0.3s ease;
-  }
-
-  .detail-panel.open {
-    width: 100%;
-    height: 70%; /* Occupe la moitié de l'écran, le graphe prend l'autre moitié */
-    border-top-width: 1px;
-    border-left-width: 0; /* Écrase la règle de la version bureau */
-  }
-
-  .detail-panel-inner {
-    width: 100%; /* Le contenu s'adapte à la largeur de l'écran */
-  }
-  
-  /* Optionnel : réduire un peu la taille de l'image sur mobile pour voir plus de texte */
-  .detail-photo-wrap {
-    height: 160px; 
-  }
+.search-results button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid #f1ebd8;
+  font: inherit;
+  font-size: 15px;
+  color: #3b2d28;
+  text-align: left;
+  cursor: pointer;
 }
 
-.close-btn {
+.search-results small { color: #8c7a6b; }
+.no-result { padding: 12px; color: #8c7a6b; }
+.badge { margin-left: auto; font-size: 0.85rem; color: #8c7a6b; white-space: nowrap; }
+
+/* --- Arbre --- */
+.genealogy-content {
+  flex: 1;
+  min-height: 0;
+  position: relative; /* le panneau se pose par-dessus : l'arbre ne se redimensionne plus */
+  overflow: hidden;
+}
+
+.network-container {
   position: absolute;
-  top: 20px;
-  right: 20px;
-  background: #efe9df;
-  border: 1px solid #dcd3c5;
-  color: #3b2d28;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.network-container svg { display: block; }
+
+.tree-canvas { transform-origin: 0 0; }
+.tree-canvas.smooth { transition: transform 0.35s ease; }
+.tree-node { cursor: pointer; outline: none; }
+.tree-node:focus-visible > rect:first-of-type { stroke: #7a2035; stroke-width: 4px; }
+.tree-name { font-size: 13px; font-weight: 600; fill: #2c1e18; }
+.tree-sub { font-size: 11px; fill: #8c7a6b; }
+.tree-link { fill: none; stroke: #a89487; stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+.tree-union-line { fill: none; stroke: #a3827e; stroke-width: 2px; }
+
+/* --- Boutons de zoom --- */
+.zoom-controls {
+  position: absolute;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 5;
+  transition: right 0.3s ease, bottom 0.3s ease;
+}
+
+.zoom-controls.panel-open { right: 372px; }
+
+.zoom-controls button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #dcd3c5;
+  background: #ffffff;
+  color: #7a2035;
+  font-size: 22px;
+  line-height: 1;
+  box-shadow: 0 4px 12px rgba(59, 45, 40, 0.15);
   cursor: pointer;
-  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+/* --- Fiche personne --- */
+.detail-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  background: #f7f3ec;
+  border-left: 1px solid #dcd3c5;
+  box-shadow: -8px 0 30px rgba(59, 45, 40, 0.08);
+  transform: translateX(105%);
+  visibility: hidden;
+  transition: transform 0.3s ease, visibility 0.3s, height 0.3s ease;
   z-index: 10;
 }
 
-.close-btn:hover {
-  background: #7a2035;
-  color: #ffffff;
-  border-color: #7a2035;
+.detail-panel.open { transform: none; visibility: visible; }
+
+.panel-toolbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px 0; }
+
+.panel-btn {
+  min-width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  border: 1px solid #dcd3c5;
+  background: #efe9df;
+  color: #3b2d28;
+  font-size: 16px;
+  cursor: pointer;
 }
+
+.panel-btn:disabled { opacity: 0.3; cursor: default; }
+.expand-btn { display: none; padding: 0 16px; font-size: 14px; }
+
+.detail-panel-inner {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 18px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.detail-head { display: flex; flex-direction: column; gap: 12px; }
 
 .detail-photo-wrap {
   width: 100%;
@@ -124,86 +184,74 @@
   flex-shrink: 0;
 }
 
-.detail-photo {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
+.detail-photo { width: 100%; height: 100%; object-fit: cover; }
+.detail-head h3 { font-size: 1.2rem; color: #3b2d28; }
+.detail-head .subtext { font-size: 0.9rem; color: #8c7a6b; }
 
-.detail-main h3 {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #3b2d28;
-  margin-bottom: 4px;
-}
-
-.detail-main .subtext {
-  font-size: 0.85rem;
+.relative-group h4 {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
   color: #8c7a6b;
-  margin-bottom: 10px;
-  font-family: ui-monospace, Consolas, monospace;
+  margin-bottom: 6px;
 }
 
-.detail-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  background: #ffffff;
-  border: 1px solid #e2d7c5;
-  border-radius: 10px;
-  padding: 16px;
-}
+.relative-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.detail-row {
+.relative-chip {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid #f1ebd8;
-  font-size: 0.9rem;
-}
-
-.detail-row:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.detail-row:first-child {
-  padding-top: 0;
-}
-
-.detail-row .label {
-  font-weight: 600;
-  color: #8c7a6b;
-}
-
-.detail-row .value {
-  color: #3b2d28;
-  font-weight: 500;
-  text-align: right;
-}
-
-.detail-row .clickable-link {
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 14px 4px 5px;
+  border-radius: 22px;
+  border: 1px solid #dcd3c5;
+  background: #ffffff;
   color: #7a2035;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
-.detail-row .clickable-link:hover {
-  color: #3b2d28;
+.relative-chip img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+
+.detail-info { background: #ffffff; border: 1px solid #e2d7c5; border-radius: 10px; padding: 4px 14px; flex-shrink: 0; }
+.detail-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #f1ebd8; font-size: 0.9rem; }
+.detail-row:last-child { border-bottom: none; }
+.detail-row .label { font-weight: 600; color: #8c7a6b; }
+.detail-row .value { color: #3b2d28; font-weight: 500; text-align: right; }
+
+/* --- Téléphone : fiche en bas de l'écran --- */
+@media (max-width: 800px) {
+  .badge { display: none; }
+  .search-box { max-width: none; }
+
+  .detail-panel {
+    top: auto;
+    left: 0;
+    width: 100%;
+    height: 48%;
+    border-left: none;
+    border-top: 1px solid #dcd3c5;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -8px 30px rgba(59, 45, 40, 0.14);
+    transform: translateY(105%);
+  }
+
+  .detail-panel.expanded { height: 92%; }
+  .expand-btn { display: block; }
+
+  .detail-head { flex-direction: row; align-items: center; }
+  .detail-photo-wrap { width: 72px; height: 72px; border-radius: 50%; }
+  .detail-panel.expanded .detail-head { flex-direction: column; align-items: stretch; }
+  .detail-panel.expanded .detail-photo-wrap { width: 100%; height: 240px; border-radius: 10px; }
+
+  .zoom-controls.panel-open { right: 12px; bottom: calc(48% + 12px); }
 }
 
-.tree-link {
-  fill: none;
-  stroke: #a89487;
-  stroke-width: 2px;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.tree-union-line {
-  fill: none;
-  stroke: #a3827e;
-  stroke-width: 2px;
+/* Téléphone en paysage : fiche sur le côté */
+@media (max-height: 500px) and (min-width: 801px) {
+  .detail-photo-wrap { height: 120px; }
 }

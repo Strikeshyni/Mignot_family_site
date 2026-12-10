@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useState, useEffect } from 'react';
-import type { MouseEvent as ReactMouseEvent, WheelEvent as ReactWheelEvent, TouchEvent as ReactTouchEvent } from 'react';
+import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { Person } from '../types/types';
 import {
   getFormattedName,
@@ -20,27 +20,51 @@ const PHOTO_DIAMETER = 42;
 const SPOUSE_GAP = 240; 
 const UNIT_GAP = 60;
 const LEVEL_HEIGHT = 180;
+const TEXT_X = PHOTO_DIAMETER / 2 + 10;
+const TEXT_WIDTH = CARD_WIDTH - TEXT_X - 8;
+const MIN_SCALE = 0.015;
+const MAX_SCALE = 3;
+const MOBILE_BREAKPOINT = 800; // même valeur que dans GenealogyPage.css
+const PANEL_WIDTH = 360;
+const SHEET_RATIO = 0.48; // hauteur du panneau replié sur mobile (voir CSS)
 
-function emptyPerson(id: string): Person {
-  return {
-    id, nomNaissance: '', prenom: id, autresPrenoms: '',
-    dateNaissance: '', jourMoisNaissance: '', dateDeces: '', jourMoisDeces: '',
-    mere: '', pere: '', conjoint: '', sexe: '', maison: '', divorced: false, quizz: false,
-  };
+type Transform = { x: number; y: number; scale: number };
+
+const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+
+const clampScale = (s: number) => Math.max(MIN_SCALE, Math.min(s, MAX_SCALE));
+
+const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+let measureCtx: CanvasRenderingContext2D | null = null;
+function truncate(text: string, font: string): string {
+  measureCtx ??= document.createElement('canvas').getContext('2d');
+  if (!measureCtx) return text;
+  measureCtx.font = font;
+  if (measureCtx.measureText(text).width <= TEXT_WIDTH) return text;
+  let t = text;
+  while (t.length > 1 && measureCtx.measureText(`${t}…`).width > TEXT_WIDTH) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
 }
 
 export default function GenealogyPage({ persons }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
+  const [history, setHistory] = useState<Person[]>([]);
+  const [expanded, setExpanded] = useState(false);
+  const [search, setSearch] = useState('');
 
-  const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.8 });
+  const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, scale: 0.8 });
+  const [animate, setAnimate] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const dragState = useRef({ x: 0, y: 0, tx: 0, ty: 0, moved: false, pinchDist: 0, pinchScale: 1 });
+  const transformRef = useRef(transform);
+  transformRef.current = transform;
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef({ cx: 0, cy: 0, dist: 0, start: transform, moved: false, tapId: '' });
   const hasCenteredInitially = useRef(false);
 
   const personMap = useMemo(() => new Map(persons.map(p => [p.id, p])), [persons]);
   
-  const findOrEmpty = (id: string) => persons.find((p) => p.id === id) || emptyPerson(id);
 
   const getDisplayName = (p: Person): string => {
     if (!p) return '';
@@ -57,11 +81,6 @@ export default function GenealogyPage({ persons }: Props) {
     }
     return getFormattedName(p);
   };
-
-  const selectedPersonChildren = useMemo(() => {
-    if (!selectedPerson) return [];
-    return persons.filter(p => p.mere === selectedPerson.id || p.pere === selectedPerson.id);
-  }, [selectedPerson, persons]);
 
   const closeFamily = useMemo(() => {
     const ids = new Set<string>();
@@ -233,94 +252,202 @@ export default function GenealogyPage({ persons }: Props) {
     return { memberX, levelMap, childrenByUnion, couples };
   }, [persons, personMap]);
 
-  // --- CENTRAGE INITIAL (Uniquement au chargement, évite les sauts d'écran) ---
-  useEffect(() => {
-    if (hasCenteredInitially.current || layout.memberX.size === 0 || !containerRef.current) return;
-    
+  // --- VUE : centrage, zoom ---
+  const moveTo = useCallback((t: Transform, smooth = true) => {
+    setAnimate(smooth);
+    setTransform(t);
+  }, []);
+
+  const bounds = useMemo(() => {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     layout.memberX.forEach((x, id) => {
       const y = (layout.levelMap.get(id) ?? 0) * LEVEL_HEIGHT;
-      minX = Math.min(minX, x);
+      minX = Math.min(minX, x - PHOTO_DIAMETER / 2);
       maxX = Math.max(maxX, x + CARD_WIDTH);
       minY = Math.min(minY, y);
       maxY = Math.max(maxY, y + CARD_HEIGHT);
     });
-
-    const padding = 80;
-    const w = maxX - minX;
-    const h = maxY - minY;
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-
-    const width = containerRef.current.clientWidth;
-    const height = containerRef.current.clientHeight;
-    
-    const scaleX = (width - padding * 2) / (w || 1);
-    const scaleY = (height - padding * 2) / (h || 1);
-    const targetScale = Math.min(scaleX, scaleY, 0.8); 
-
-    setTransform({
-      x: width / 2 - targetScale * cx,
-      y: height / 2 - targetScale * cy,
-      scale: targetScale
-    });
-    hasCenteredInitially.current = true;
+    return { minX, maxX, minY, maxY };
   }, [layout]);
 
-  // --- GESTION DES ÉVÉNEMENTS (Amélioré pour Mobile) ---
-  const handleWheel = (e: ReactWheelEvent) => {
-    const scaleAdj = e.deltaY > 0 ? 0.9 : 1.1;
-    setTransform(prev => ({ ...prev, scale: Math.max(0.1, Math.min(prev.scale * scaleAdj, 3)) }));
+  const fitAll = useCallback((smooth = true) => {
+    const el = containerRef.current;
+    if (!el || !el.clientWidth || layout.memberX.size === 0) return;
+    const { minX, maxX, minY, maxY } = bounds;
+    const padding = 24;
+    const scale = clampScale(Math.min(
+      (el.clientWidth - padding * 2) / (maxX - minX || 1),
+      (el.clientHeight - padding * 2) / (maxY - minY || 1),
+      0.8,
+    ));
+    moveTo({
+      x: el.clientWidth / 2 - scale * (minX + maxX) / 2,
+      y: el.clientHeight / 2 - scale * (minY + maxY) / 2,
+      scale,
+    }, smooth);
+  }, [bounds, layout, moveTo]);
+
+  // Centre une personne dans la partie de l'écran non couverte par le panneau
+  const centerOn = useCallback((id: string, panelOpen: boolean, smooth = true) => {
+    const el = containerRef.current;
+    const x = layout.memberX.get(id);
+    if (!el || x === undefined) return;
+    const mobile = window.innerWidth <= MOBILE_BREAKPOINT;
+    const width = el.clientWidth - (panelOpen && !mobile ? PANEL_WIDTH : 0);
+    const height = el.clientHeight * (panelOpen && mobile ? 1 - SHEET_RATIO : 1);
+    const y = (layout.levelMap.get(id) ?? 0) * LEVEL_HEIGHT;
+    const scale = Math.max(0.8, Math.min(transformRef.current.scale, 1.3));
+    moveTo({
+      x: width / 2 - scale * (x + CARD_WIDTH / 2),
+      y: height / 2 - scale * (y + CARD_HEIGHT / 2),
+      scale,
+    }, smooth);
+  }, [layout, moveTo]);
+
+  // L'ancêtre qui a le plus d'enfants sert de point de départ ; ses enfants forment les branches
+  const { founder, branches } = useMemo(() => {
+    const childrenOf = (id: string) => persons.filter(p => p.mere === id || p.pere === id);
+    const top = persons
+      .filter(p => !p.mere && !p.pere)
+      .sort((a, b) => childrenOf(b.id).length - childrenOf(a.id).length)[0];
+    return { founder: top, branches: top ? childrenOf(top.id).filter(c => c.conjoint || childrenOf(c.id).length) : [] };
+  }, [persons]);
+
+  // Vue de départ : sur téléphone on démarre sur les ancêtres (lisible), sur ordinateur sur tout l'arbre
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const init = () => {
+      if (hasCenteredInitially.current || !el.clientWidth || layout.memberX.size === 0) return;
+      hasCenteredInitially.current = true;
+      if (el.clientWidth <= MOBILE_BREAKPOINT && founder) centerOn(founder.id, false, false);
+      else fitAll(false);
+    };
+    init();
+    const observer = new ResizeObserver(init);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [layout, founder, centerOn, fitAll]);
+
+  const zoomAt = useCallback((factor: number, px: number, py: number, smooth = false) => {
+    setAnimate(smooth);
+    setTransform(t => {
+      const scale = clampScale(t.scale * factor);
+      const k = scale / t.scale;
+      return { x: px - (px - t.x) * k, y: py - (py - t.y) * k, scale };
+    });
+  }, []);
+
+  const zoomButton = (factor: number) => {
+    const el = containerRef.current;
+    if (el) zoomAt(factor, el.clientWidth / 2, el.clientHeight / 2, true);
   };
 
-  const handlePointerDown = (e: ReactMouseEvent) => {
+  // Molette / pincement trackpad : écouteur natif pour pouvoir bloquer le zoom de la page
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      zoomAt(Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - rect.left, e.clientY - rect.top);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomAt]);
+
+  // --- SÉLECTION ---
+  const select = (p: Person, recenter = true) => {
+    if (selectedPerson && selectedPerson.id !== p.id) setHistory(h => [...h, selectedPerson]);
+    setSelectedPerson(p);
+    setExpanded(false);
+    if (recenter) centerOn(p.id, true);
+  };
+
+  const goBack = () => {
+    const previous = history[history.length - 1];
+    if (!previous) return;
+    setHistory(h => h.slice(0, -1));
+    setSelectedPerson(previous);
+    centerOn(previous.id, true);
+  };
+
+  const closePanel = () => {
+    setSelectedPerson(null);
+    setHistory([]);
+    setExpanded(false);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { closePanel(); setSearch(''); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // --- GESTES (souris, doigt, stylet) : un seul système pour tous les navigateurs ---
+  const localPoint = (e: ReactPointerEvent) => {
+    const rect = containerRef.current!.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  const measure = () => {
+    const pts = Array.from(pointers.current.values()).slice(0, 2);
+    const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+    const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+    const dist = pts.length === 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+    return { cx, cy, dist };
+  };
+
+  const handlePointerDown = (e: ReactPointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.isPrimary) pointers.current.clear(); // évite les doigts "fantômes"
+    const first = pointers.current.size === 0;
+    const tapId = (e.target as Element).closest('[data-pid]')?.getAttribute('data-pid') ?? '';
+    pointers.current.set(e.pointerId, localPoint(e));
+    e.currentTarget.setPointerCapture(e.pointerId);
+    gesture.current = {
+      ...measure(),
+      start: transformRef.current,
+      moved: first ? false : true,
+      tapId: first ? tapId : '',
+    };
+    setAnimate(false);
+  };
+
+  const handlePointerMove = (e: ReactPointerEvent) => {
+    if (!pointers.current.has(e.pointerId)) return;
+    pointers.current.set(e.pointerId, localPoint(e));
+    const g = gesture.current;
+    const { cx, cy, dist } = measure();
+    const tolerance = e.pointerType === 'mouse' ? 3 : 10; // un doigt tremble plus qu'une souris
+    if (!g.moved && Math.hypot(cx - g.cx, cy - g.cy) < tolerance) return;
+    g.moved = true;
     setIsDragging(true);
-    dragState.current = { ...dragState.current, x: e.clientX, y: e.clientY, tx: transform.x, ty: transform.y, moved: false };
+    const scale = clampScale(g.dist && dist ? g.start.scale * (dist / g.dist) : g.start.scale);
+    const k = scale / g.start.scale;
+    const next = { x: cx - (g.cx - g.start.x) * k, y: cy - (g.cy - g.start.y) * k, scale };
+    transformRef.current = next;
+    setTransform(next);
   };
 
-  const handlePointerMove = (e: ReactMouseEvent) => {
-    if (!isDragging) return;
-    const dx = e.clientX - dragState.current.x;
-    const dy = e.clientY - dragState.current.y;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragState.current.moved = true;
-    setTransform(prev => ({ ...prev, x: dragState.current.tx + dx, y: dragState.current.ty + dy }));
-  };
-
-  // NOUVEAU: Pinch-to-zoom pour mobile
-  const handleTouchStart = (e: ReactTouchEvent) => {
-    if (e.touches.length === 2) {
-      setIsDragging(false);
-      const touch1 = e.touches[0];
-      const touch2 = e.touches[1];
-      const dist = Math.hypot(touch1.clientX - touch2.clientX, touch1.clientY - touch2.clientY);
-      dragState.current.pinchDist = dist;
-      dragState.current.pinchScale = transform.scale;
+  const handlePointerEnd = (e: ReactPointerEvent) => {
+    if (!pointers.current.delete(e.pointerId)) return;
+    if (pointers.current.size > 0) {
+      gesture.current = { ...measure(), start: transformRef.current, moved: true, tapId: '' };
+      return;
     }
-  };
-
-  const handleTouchMove = (e: ReactTouchEvent) => {
-    if (e.touches.length === 2) {
-      const touch1 = e.touches[0];
-      const touch2 = e.touches[1];
-      const dist = Math.hypot(touch1.clientX - touch2.clientX, touch1.clientY - touch2.clientY);
-      if (dragState.current.pinchDist) {
-        const newScale = dragState.current.pinchScale * (dist / dragState.current.pinchDist);
-        setTransform(prev => ({ ...prev, scale: Math.max(0.1, Math.min(newScale, 3)) }));
-      }
-    }
-  };
-
-  const handleSvgClick = () => {
-    if (!dragState.current.moved) setSelectedPerson(null);
-  };
-
-  const handleNodeClick = (p: Person, e: ReactMouseEvent) => {
-    e.stopPropagation();
-    if (!dragState.current.moved) setSelectedPerson(p);
+    setIsDragging(false);
+    if (e.type !== 'pointerup' || gesture.current.moved) return;
+    const person = personMap.get(gesture.current.tapId);
+    if (person) select(person);
+    else closePanel();
   };
 
   // --- DESSIN DES LIENS (Couples sans enfants + Divorces) ---
-  const renderLinks = () => {
+  const links = useMemo(() => {
     const paths: React.ReactNode[] = [];
     
     // 1. Dessiner TOUTES les lignes de couples (même sans enfants)
@@ -391,128 +518,185 @@ export default function GenealogyPage({ persons }: Props) {
     });
 
     return paths;
+  }, [layout]);
+
+  const nodes = useMemo(() => persons.map(p => {
+    const x = layout.memberX.get(p.id) ?? 0;
+    const y = (layout.levelMap.get(p.id) ?? 0) * LEVEL_HEIGHT;
+    const isFemale = p.sexe?.toUpperCase() === 'F';
+    const isSelected = selectedPerson?.id === p.id;
+    const { displayDate, ageText } = getFormattedDateAndAge(p);
+    let sub = displayDate || '';
+    if (ageText) sub += sub ? ` (${ageText})` : ageText;
+    const name = getDisplayName(p);
+
+    return (
+      <g
+        key={p.id}
+        data-pid={p.id}
+        transform={`translate(${x}, ${y})`}
+        opacity={getOpacity(p.id)}
+        className="tree-node"
+        tabIndex={0}
+        role="button"
+        aria-label={name}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(p); } }}
+      >
+        <title>{sub ? `${name} · ${sub}` : name}</title>
+        <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx={10} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : (isFemale ? '#d98293' : '#7b9cb8')} strokeWidth={isSelected ? 3.5 : 1.5} />
+        <clipPath id={`clip-${p.id}`}><circle cx={0} cy={CARD_HEIGHT / 2} r={PHOTO_DIAMETER / 2} /></clipPath>
+        <rect x={-PHOTO_DIAMETER/2} y={CARD_HEIGHT/2 - PHOTO_DIAMETER/2} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} fill="#e5dacb" clipPath={`url(#clip-${p.id})`} />
+        <image href={getPhotoUrl(p.id)} x={-PHOTO_DIAMETER/2} y={CARD_HEIGHT/2 - PHOTO_DIAMETER/2} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
+        <circle cx={0} cy={CARD_HEIGHT / 2} r={PHOTO_DIAMETER / 2} fill="none" stroke="#ffffff" strokeWidth={2} />
+        {/* Texte SVG : foreignObject est mal placé sur certains navigateurs (Safari iPhone) */}
+        <text x={TEXT_X} y={sub ? 31 : 41} className="tree-name">{truncate(name, `600 13px ${FONT}`)}</text>
+        {sub && <text x={TEXT_X} y={50} className="tree-sub">{truncate(sub, `11px ${FONT}`)}</text>}
+      </g>
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [persons, layout, selectedPerson, closeFamily]);
+
+  const query = normalize(search.trim());
+  const results = query
+    ? persons
+        .filter(p => query.split(/\s+/).every(w => normalize(`${p.prenom} ${p.autresPrenoms} ${getDisplayName(p)}`).includes(w)))
+        .slice(0, 8)
+    : [];
+
+  const pickResult = (p: Person) => {
+    setSearch('');
+    (document.activeElement as HTMLElement | null)?.blur(); // ferme le clavier du téléphone
+    select(p);
   };
+
+  const relatives = (p: Person) => {
+    const known = (ids: string[]) => ids.map(id => personMap.get(id)).filter((x): x is Person => !!x);
+    const isSpouseFemale = personMap.get(p.conjoint)?.sexe?.toUpperCase() === 'F';
+    return [
+      { label: 'Parents', people: known([p.mere, p.pere]) },
+      { label: `${isSpouseFemale ? 'Conjointe' : 'Conjoint'}${p.divorced ? ' (divorcés)' : ''}`, people: known([p.conjoint]) },
+      { label: 'Frères et sœurs', people: persons.filter(o => o.id !== p.id && ((p.mere && o.mere === p.mere) || (p.pere && o.pere === p.pere))) },
+      { label: 'Enfants', people: persons.filter(o => o.mere === p.id || o.pere === p.id) },
+    ].filter(g => g.people.length > 0);
+  };
+
+  const onPhotoError = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.src = FALLBACK_SILHOUETTE; };
 
   return (
     <div className="genealogy-app">
       <div className="sub-controls">
+        <div className="search-box">
+          <input
+            type="search"
+            className="search-input"
+            placeholder="Rechercher une personne…"
+            aria-label="Rechercher une personne"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && results[0]) pickResult(results[0]); }}
+          />
+          {query && (
+            <ul className="search-results">
+              {results.map(p => (
+                <li key={p.id}>
+                  <button onClick={() => pickResult(p)}>
+                    <span>{getDisplayName(p)}</span>
+                    <small>{p.dateNaissance}</small>
+                  </button>
+                </li>
+              ))}
+              {results.length === 0 && <li className="no-result">Aucun résultat</li>}
+            </ul>
+          )}
+        </div>
+        {branches.length > 0 && (
+          <select
+            className="select-input"
+            aria-label="Aller à une branche"
+            value=""
+            onChange={(e) => { closePanel(); centerOn(e.target.value, false); }}
+          >
+            <option value="" disabled>Branches</option>
+            {founder && <option value={founder.id}>Les ancêtres</option>}
+            {branches.map(b => <option key={b.id} value={b.id}>Branche de {b.prenom}</option>)}
+          </select>
+        )}
         <span className="badge">{persons.length} personnes</span>
       </div>
 
       <div className="genealogy-content">
-        <div 
-          className="network-container" 
+        <div
+          className="network-container"
           ref={containerRef}
-          onWheel={handleWheel}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
-          onPointerUp={() => setIsDragging(false)}
-          onPointerLeave={() => setIsDragging(false)}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onClick={handleSvgClick}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
           style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
         >
           <svg width="100%" height="100%">
-            <g transform={`translate(${transform.x}, ${transform.y}) scale(${transform.scale})`}>
-              {renderLinks()}
-
-              {persons.map(p => {
-                const x = layout.memberX.get(p.id) ?? 0;
-                const y = (layout.levelMap.get(p.id) ?? 0) * LEVEL_HEIGHT;
-                const isFemale = p.sexe?.toUpperCase() === 'F';
-                const isSelected = selectedPerson?.id === p.id;
-                const opacity = getOpacity(p.id);
-                const { displayDate, ageText } = getFormattedDateAndAge(p);
-                let sub = displayDate || '';
-                if (ageText) sub += sub ? ` (${ageText})` : ageText;
-
-                return (
-                  <g 
-                    key={p.id} 
-                    transform={`translate(${x}, ${y})`} 
-                    opacity={opacity} 
-                    style={{ cursor: 'pointer' }}
-                    onClick={(e) => handleNodeClick(p, e)}
-                  >
-                    <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx={10} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : (isFemale ? '#d98293' : '#7b9cb8')} strokeWidth={isSelected ? 2.5 : 1.5} />
-                    <clipPath id={`clip-${p.id}`}><circle cx={0} cy={CARD_HEIGHT / 2} r={PHOTO_DIAMETER / 2} /></clipPath>
-                    <rect x={-PHOTO_DIAMETER/2} y={CARD_HEIGHT/2 - PHOTO_DIAMETER/2} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} fill="#e5dacb" clipPath={`url(#clip-${p.id})`} />
-                    <image href={getPhotoUrl(p.id)} x={-PHOTO_DIAMETER/2} y={CARD_HEIGHT/2 - PHOTO_DIAMETER/2} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
-                    <circle cx={0} cy={CARD_HEIGHT / 2} r={PHOTO_DIAMETER / 2} fill="none" stroke="#ffffff" strokeWidth={2} />
-
-                    <foreignObject x={PHOTO_DIAMETER / 2 + 10} y={0} width={CARD_WIDTH - (PHOTO_DIAMETER / 2 + 20)} height={CARD_HEIGHT}>
-                      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%' }}>
-                        <div style={{ fontWeight: 600, fontSize: '13px', color: '#2c1e18', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {getDisplayName(p)}
-                        </div>
-                        {sub && (
-                          <div style={{ fontSize: '11px', color: '#8c7a6b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {sub}
-                          </div>
-                        )}
-                      </div>
-                    </foreignObject>
-                  </g>
-                );
-              })}
+            <g
+              className={animate ? 'tree-canvas smooth' : 'tree-canvas'}
+              style={{ transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})` }}
+            >
+              {links}
+              {nodes}
             </g>
           </svg>
         </div>
 
-        <div className={`detail-panel ${selectedPerson ? 'open' : ''}`}>
+        <div className={`zoom-controls ${selectedPerson ? 'panel-open' : ''}`}>
+          <button onClick={() => zoomButton(1.35)} aria-label="Zoomer">+</button>
+          <button onClick={() => zoomButton(1 / 1.35)} aria-label="Dézoomer">−</button>
+          <button onClick={() => { closePanel(); fitAll(); }} aria-label="Voir tout l'arbre" title="Voir tout l'arbre">⤢</button>
+        </div>
+
+        <aside className={`detail-panel ${selectedPerson ? 'open' : ''} ${expanded ? 'expanded' : ''}`}>
           {selectedPerson && (
-            <div className="detail-panel-inner">
-              <button className="close-btn" onClick={() => setSelectedPerson(null)}>
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
-              </button>
-              <div className="detail-photo-wrap">
-                <img className="detail-photo" src={getPhotoUrl(selectedPerson.id)} alt={getDisplayName(selectedPerson)} onError={(e) => { (e.currentTarget as HTMLImageElement).src = FALLBACK_SILHOUETTE; }} />
+            <>
+              <div className="panel-toolbar">
+                <button className="panel-btn" onClick={goBack} disabled={history.length === 0} aria-label="Personne précédente">←</button>
+                <button className="panel-btn expand-btn" onClick={() => setExpanded(v => !v)}>
+                  {expanded ? 'Réduire ▾' : 'Agrandir ▴'}
+                </button>
+                <button className="panel-btn" onClick={closePanel} aria-label="Fermer">✕</button>
               </div>
-              <div className="detail-main">
-                <h3>{getDisplayName(selectedPerson)}</h3>
-                <p className="subtext">{selectedPerson.id}</p>
+              <div className="detail-panel-inner" key={selectedPerson.id}>
+                <div className="detail-head">
+                  <div className="detail-photo-wrap">
+                    <img className="detail-photo" src={getPhotoUrl(selectedPerson.id)} alt={getDisplayName(selectedPerson)} onError={onPhotoError} />
+                  </div>
+                  <div>
+                    <h3>{getDisplayName(selectedPerson)}</h3>
+                    <p className="subtext">{getFormattedDateAndAge(selectedPerson).ageText || 'Âge inconnu'}</p>
+                  </div>
+                </div>
+
+                {relatives(selectedPerson).map(group => (
+                  <div className="relative-group" key={group.label}>
+                    <h4>{group.label}</h4>
+                    <div className="relative-chips">
+                      {group.people.map(r => (
+                        <button key={r.id} className="relative-chip" onClick={() => select(r)}>
+                          <img src={getPhotoUrl(r.id)} alt="" onError={onPhotoError} />
+                          {getDisplayName(r)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+
                 <div className="detail-info">
+                  {selectedPerson.autresPrenoms && (<div className="detail-row"><span className="label">Autres prénoms</span><span className="value">{selectedPerson.autresPrenoms}</span></div>)}
                   {selectedPerson.maison && (<div className="detail-row"><span className="label">Maison</span><span className="value">{selectedPerson.maison}</span></div>)}
-                  <div className="detail-row"><span className="label">Sexe</span><span className="value">{selectedPerson.sexe === 'F' ? 'Femme' : 'Homme'}</span></div>
+                  {selectedPerson.sexe && (<div className="detail-row"><span className="label">Sexe</span><span className="value">{selectedPerson.sexe.toUpperCase() === 'F' ? 'Femme' : 'Homme'}</span></div>)}
                   {selectedPerson.dateNaissance && (<div className="detail-row"><span className="label">Naissance</span><span className="value">{selectedPerson.jourMoisNaissance ? `${selectedPerson.jourMoisNaissance}/` : ''}{selectedPerson.dateNaissance}</span></div>)}
                   {selectedPerson.dateDeces && (<div className="detail-row"><span className="label">Décès</span><span className="value">{selectedPerson.jourMoisDeces ? `${selectedPerson.jourMoisDeces}/` : ''}{selectedPerson.dateDeces}</span></div>)}
-                  <div className="detail-row"><span className="label">Statut / Âge</span><span className="value">{getFormattedDateAndAge(selectedPerson).ageText || 'Inconnu'}</span></div>
-                  
-                  {selectedPerson.conjoint && (() => {
-                    const spouse = findOrEmpty(selectedPerson.conjoint);
-                    const isSpouseFemale = spouse.sexe?.toUpperCase() === 'F';
-                    return (
-                      <div className="detail-row">
-                        <span className="label">{isSpouseFemale ? 'Conjointe' : 'Conjoint'}</span>
-                        <span className="value clickable-link" onClick={() => setSelectedPerson(spouse)}>
-                          {getDisplayName(spouse)} {selectedPerson.divorced && '(Divorcé(e))'}
-                        </span>
-                      </div>
-                    );
-                  })()}
-
-                  {selectedPerson.mere && (<div className="detail-row"><span className="label">Mère</span><span className="value clickable-link" onClick={() => setSelectedPerson(findOrEmpty(selectedPerson.mere))}>{getDisplayName(findOrEmpty(selectedPerson.mere))}</span></div>)}
-                  {selectedPerson.pere && (<div className="detail-row"><span className="label">Père</span><span className="value clickable-link" onClick={() => setSelectedPerson(findOrEmpty(selectedPerson.pere))}>{getDisplayName(findOrEmpty(selectedPerson.pere))}</span></div>)}
-
-                  {selectedPersonChildren.length > 0 && (
-                    <div className="detail-row">
-                      <span className="label">Enfants ({selectedPersonChildren.length})</span>
-                      <span className="value">
-                        {selectedPersonChildren.map((child, index) => (
-                          <React.Fragment key={child.id}>
-                            <span className="clickable-link" onClick={() => setSelectedPerson(child)}>{getDisplayName(child)}</span>
-                            {index < selectedPersonChildren.length - 1 && ', '}
-                          </React.Fragment>
-                        ))}
-                      </span>
-                    </div>
-                  )}
                 </div>
               </div>
-            </div>
+            </>
           )}
-        </div>
+        </aside>
       </div>
     </div>
   );

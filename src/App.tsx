@@ -10,6 +10,8 @@ export default function App() {
   const [csvContent, setCsvContent] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [page, setPage] = useState<Page>('genealogie');
+  // Les pages restent en mémoire : on ne perd ni sa place dans l'arbre ni sa partie en changeant d'onglet
+  const [gamesOpened, setGamesOpened] = useState(false);
 
   useEffect(() => {
     // Le fichier dans public/ est accessible directement via son nom
@@ -29,7 +31,6 @@ export default function App() {
   }, []);
 
   const persons = useMemo(() => parseCSV(csvContent), [csvContent]);
-  const quizzPersons = useMemo(() => persons.filter((p) => p.quizz), [persons]);
 
   if (isLoading) {
     return <div className="loading-state">Chargement de l'arbre...</div>;
@@ -38,7 +39,10 @@ export default function App() {
   return (
     <div className="app-shell">
       <nav className="top-nav">
-        <div className="brand">🌳 Généalogie Famille Louis Léon &amp; Marie-Josephe Mignot</div>
+        <div className="brand">
+          <span className="brand-full">🌳 Généalogie Famille Louis Léon &amp; Marie-Josephe Mignot</span>
+          <span className="brand-short">🌳 Famille Mignot</span>
+        </div>
         <div className="nav-tabs">
           <button
             className={`nav-tab ${page === 'genealogie' ? 'active' : ''}`}
@@ -48,7 +52,7 @@ export default function App() {
           </button>
           <button
             className={`nav-tab ${page === 'jeux' ? 'active' : ''}`}
-            onClick={() => setPage('jeux')}
+            onClick={() => { setPage('jeux'); setGamesOpened(true); }}
           >
             Mini-jeux
           </button>
@@ -56,10 +60,13 @@ export default function App() {
       </nav>
 
       <div className="page-body">
-        {page === 'genealogie' ? (
+        <div className="page" hidden={page !== 'genealogie'}>
           <GenealogyPage persons={persons} />
-        ) : (
-          <GamesPage persons={quizzPersons} />
+        </div>
+        {gamesOpened && (
+          <div className="page" hidden={page !== 'jeux'}>
+            <GamesPage persons={persons} />
+          </div>
         )}
       </div>
     </div>

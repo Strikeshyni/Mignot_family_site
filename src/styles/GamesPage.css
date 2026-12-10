@@ -4,7 +4,8 @@
 .games-container {
   display: flex;
   flex-direction: column; /* On aligne en colonne pour gérer la hauteur */
-  height: calc(100vh - 80px); 
+  height: 100%;
+  overscroll-behavior: contain; 
   overflow-y: auto; 
   
   padding: 40px 20px;
@@ -159,8 +160,10 @@
   transition: transform 0.2s;
 }
 
+@media (hover: hover) {
 .players-list li:hover {
   transform: translateY(-2px);
+}
 }
 
 .waiting-host-text {
@@ -306,10 +309,12 @@
   transition: all 0.2s ease;
 }
 
+@media (hover: hover) {
 .option-btn:hover:not(:disabled) {
   border-color: #7a2035;
   background: #f7ede8;
   transform: translateY(-2px);
+}
 }
 
 .photo-only-btn {
@@ -470,10 +475,12 @@
   width: 100%;
 }
 
+@media (hover: hover) {
 .primary-btn:hover {
   background: #5c1828;
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(122, 32, 53, 0.25);
+}
 }
 
 .secondary-btn {
@@ -483,10 +490,12 @@
   white-space: nowrap;
 }
 
+@media (hover: hover) {
 .secondary-btn:hover {
   background: #7a2035;
   color: #ffffff;
   transform: translateY(-2px);
+}
 }
 
 .next-btn {
@@ -572,8 +581,10 @@
   transition: background 0.2s;
 }
 
+@media (hover: hover) {
 .order-btn:hover:not(:disabled) {
   background: #f0e6da;
+}
 }
 
 .order-btn:disabled {
@@ -693,4 +704,53 @@
 .order-item.selected {
   background: #f0e6da;
   border-color: #8c7365;
+}
+
+/* ==========================================
+   11. TÉLÉPHONE & ACCESSIBILITÉ
+   ========================================== */
+.text-input { font-size: 16px; min-width: 0; }
+.photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.game-header { flex-wrap: wrap; gap: 8px; }
+.primary-btn:disabled, .secondary-btn:disabled { opacity: 0.6; cursor: default; }
+
+.form-error { color: #c62828 !important; font-weight: 600; margin: 8px 0 !important; }
+
+.link-btn {
+  background: none;
+  border: none;
+  margin-top: 16px;
+  padding: 10px;
+  color: #8c7365;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.stepper { display: flex; gap: 24px; }
+.order-btn { width: 44px; height: 44px; flex-shrink: 0; }
+.stepper .order-btn { width: 52px; height: 52px; font-size: 24px; }
+
+.order-item { cursor: default; gap: 8px; user-select: none; -webkit-user-select: none; }
+.order-item-content { flex: 1; min-width: 0; text-align: left; align-self: stretch; }
+.order-item-content.draggable { cursor: grab; touch-action: none; }
+.drag-handle { color: #a89587; font-size: 18px; }
+
+.player-name { min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.player-points { white-space: nowrap; }
+
+@media (max-width: 600px) {
+  .games-container { padding: 12px 10px calc(24px + env(safe-area-inset-bottom)); }
+  .game-card { padding: 20px 14px; border-radius: 16px; }
+  .game-card h2 { font-size: 22px; }
+  .prompt { font-size: 18px; margin-bottom: 16px; }
+  .join-group { flex-wrap: wrap; }
+  .join-group .secondary-btn { flex: 1 1 100%; }
+  .players-list ul { grid-template-columns: 1fr; }
+  .photo-grid { gap: 8px; }
+  .photo-only-btn { padding: 12px 4px; }
+  .option-img-wrapper img { width: min(84px, 22vw); height: min(84px, 22vw); }
+  .option-label { font-size: 13px; }
+  .feedback-banner { padding: 16px; }
+  .order-item { padding: 8px 10px; }
 }

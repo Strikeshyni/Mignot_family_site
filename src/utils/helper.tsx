@@ -5,20 +5,22 @@ export const FALLBACK_SILHOUETTE =
 
 export function parseCSV(csvText: string): Person[] {
   if (!csvText) return [];
-  console.log('Parsing CSV content, length:', csvText.length);
 
   // Normalise les sauts de ligne (\r\n ou \r -> \n) pour éviter les retours chariots parasites
   const cleanText = csvText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
   const lines = cleanText.split('\n');
   if (lines.length <= 1) return [];
 
-  const headers = lines[0].split(',').map((h) => h.trim());
+  // Excel en français exporte souvent avec des points-virgules
+  const separator = lines[0].includes(';') ? ';' : ',';
+  const headers = lines[0].split(separator).map((h) => h.trim());
+  const isTrue = (v?: string) => ['TRUE', 'VRAI', 'OUI'].includes((v || '').toUpperCase());
 
   return lines
     .slice(1)
     .filter((line) => line.trim().length > 0)
     .map((line) => {
-      const values = line.split(',').map((v) => v.trim());
+      const values = line.split(separator).map((v) => v.trim());
       const row: Record<string, string> = {};
 
       headers.forEach((header, index) => {
@@ -41,8 +43,8 @@ export function parseCSV(csvText: string): Person[] {
         conjoint: row['Conjoint'] || '',
         sexe: row['Sexe'] || '',
         maison: row['Maison'] || '',
-        divorced: row['Divorcé'] === 'TRUE',
-        quizz: row['Quizz'] === 'TRUE',
+        divorced: isTrue(row['Divorcé']),
+        quizz: isTrue(row['Quizz']),
       };
     });
 }
@@ -142,6 +144,10 @@ export function getPhotoUrl(id: string): string {
   });
 
   return matchedPath ? photos[matchedPath] : FALLBACK_SILHOUETTE;
+}
+
+export function hasPhoto(id: string): boolean {
+  return getPhotoUrl(id) !== FALLBACK_SILHOUETTE;
 }
 
 export function getCloseFamilyIds(target: Person, persons: Person[]): Set<string> {
