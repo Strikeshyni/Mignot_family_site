@@ -3,6 +3,9 @@ import type { Person } from '../types/types';
 import { getFormattedName, getPhotoUrl, FALLBACK_SILHOUETTE } from '../utils/helper';
 import { generateQuestions } from '../utils/questions';
 import type { Question } from '../utils/questions';
+import GameMenu, { ROOM_TTL_MS } from '../components/GameMenu';
+import { loadLastSession, loadPseudo, loadSession, normalizePseudo, recordPoints, savePseudo, saveSession } from '../utils/profile';
+import type { Session } from '../utils/profile';
 import { db } from '../firebase';
 import { ref, onValue, set, update, get, runTransaction, onDisconnect } from 'firebase/database';
 import '../styles/GamesPage.css';
@@ -34,6 +37,7 @@ interface RoomState {
   currentQuestionIndex: number;
   questionEndsAt: number;
   createdAt?: number;
+  isPrivate?: boolean;
   questions: Question[];
   players: Record<string, Player>;
   answerOrder?: string[];
@@ -47,9 +51,8 @@ const HOST_TAKEOVER_MS = 8000;
 
 const durationOf = (q: Question) => (q.type === 'ORDER_BY_AGE' ? 30000 : 20000);
 
-// Le stockage peut être bloqué (navigation privée) : on ignore alors silencieusement
-const load = (key: string) => { try { return sessionStorage.getItem(key) ?? ''; } catch { return ''; } };
-const save = (key: string, value: string) => { try { sessionStorage.setItem(key, value); } catch { /* ignore */ } };
+const isActive = (p: Player) => !p.hasLeft && p.connected !== false;
+const newPlayerId = () => 'player_' + Math.random().toString(36).substring(2, 9);
 
 const onPhotoError = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.src = FALLBACK_SILHOUETTE; };
 
@@ -64,14 +67,10 @@ const sliderAnswer = (q: Question, value: number, timedOut: boolean): Answer => 
 };
 
 export default function GamesPage({ persons }: Props) {
-  const [roomId, setRoomId] = useState(() => load('quiz_room'));
-  const [inputRoomId, setInputRoomId] = useState('');
-  const [playerName, setPlayerName] = useState(() => load('quiz_name'));
-  const [myPlayerId] = useState(() => {
-    const id = load('quiz_player') || 'player_' + Math.random().toString(36).substring(2, 9);
-    save('quiz_player', id);
-    return id;
-  });
+  const [session, setSession] = useState<Session | null>(loadSession);
+  const roomId = session?.roomId ?? '';
+  const myPlayerId = session?.playerId ?? '';
+  const [pseudo, setPseudo] = useState(loadPseudo);
 
   const [room, setRoom] = useState<RoomState | null>(null);
   const [error, setError] = useState('');
@@ -93,8 +92,8 @@ export default function GamesPage({ persons }: Props) {
   const sliderValueRef = useRef(sliderValue);
   sliderValueRef.current = sliderValue;
 
-  useEffect(() => { save('quiz_room', roomId); }, [roomId]);
-  useEffect(() => { save('quiz_name', playerName); }, [playerName]);
+  useEffect(() => { saveSession(session); }, [session]);
+  useEffect(() => { savePseudo(pseudo); }, [pseudo]);
 
   // Heure du serveur : les horloges des téléphones ne sont pas toutes réglées pareil
   useEffect(() => onValue(ref(db, '.info/serverTimeOffset'), (s) => { serverOffset.current = s.val() || 0; }), []);
@@ -104,8 +103,11 @@ export default function GamesPage({ persons }: Props) {
     if (!roomId) return;
     return onValue(ref(db, `rooms/${roomId}`), (snapshot) => {
       const data = snapshot.val();
-      if (data?.status && data.players?.[myPlayerId]) setRoom(data);
-      else { setRoom(null); setRoomId(''); }
+      if (data?.status && data.players?.[myPlayerId]?.name) {
+        // on ignore les entrées incomplètes (joueur parti au moment d'une déconnexion)
+        const players = Object.fromEntries(Object.entries(data.players as Record<string, Player>).filter(([, p]) => p.name));
+        setRoom({ ...data, players });
+      } else { setRoom(null); setSession(null); }
     });
   }, [roomId, myPlayerId]);
 
@@ -124,16 +126,27 @@ export default function GamesPage({ persons }: Props) {
 
   // Si l'hôte disparaît, un autre joueur prend le relais
   const host = room?.players[room.hostId];
-  const hostGone = !!room && (!host || host.connected === false);
+  const hostGone = !!room && (!host || !isActive(host));
+  const hostQuit = !!room && (!host || !!host.hasLeft);
   const successor = room
-    ? Object.values(room.players).filter((p) => p.connected !== false && !p.hasLeft && p.id !== room.hostId).map((p) => p.id).sort()[0]
+    ? Object.values(room.players).filter((p) => isActive(p) && p.id !== room.hostId).map((p) => p.id).sort()[0]
     : undefined;
 
   useEffect(() => {
     if (!hostGone || successor !== myPlayerId) return;
-    const timer = setTimeout(() => { update(ref(db, `rooms/${roomId}`), { hostId: myPlayerId }); }, HOST_TAKEOVER_MS);
+    // départ volontaire : relais immédiat ; simple coupure : on attend un peu son retour
+    const timer = setTimeout(() => { update(ref(db, `rooms/${roomId}`), { hostId: myPlayerId }); }, hostQuit ? 0 : HOST_TAKEOVER_MS);
     return () => clearTimeout(timer);
-  }, [hostGone, successor, myPlayerId, roomId]);
+  }, [hostGone, hostQuit, successor, myPlayerId, roomId]);
+
+  // Les points sont enregistrés au fil de la partie, même si on la quitte avant la fin
+  const me = room?.players[myPlayerId];
+  const myName = me?.name;
+  const myScore = me?.score;
+  const gameKey = room ? `${room.id}-${room.createdAt}` : '';
+  useEffect(() => {
+    if (gameKey && myName) recordPoints(myName, gameKey, myScore ?? 0);
+  }, [gameKey, myName, myScore]);
 
   const status = room?.status;
   const qIndex = room?.currentQuestionIndex;
@@ -173,7 +186,7 @@ export default function GamesPage({ persons }: Props) {
         const me = data.players?.[myPlayerId];
         if (!me || me.hasAnswered || data.currentQuestionIndex !== index) return data;
 
-        const totalPlayers = Object.keys(data.players).length;
+        const totalPlayers = (Object.values(data.players) as Player[]).filter((p) => p.name && isActive(p)).length;
         let points = answer.points;
 
         // Bonus de rapidité, uniquement pour une réponse entièrement juste
@@ -222,7 +235,7 @@ export default function GamesPage({ persons }: Props) {
         else submitAnswer({ isCorrect: false, points: 0, timedOut: true });
       }
 
-      const active = Object.values(current.players).filter((p) => p.connected !== false);
+      const active = Object.values(current.players).filter(isActive);
       const allAnswered = active.length > 0 && active.every((p) => p.hasAnswered);
       if (current.hostId === myPlayerId && (allAnswered || late >= TIMEOUT_GRACE_MS)) {
         update(ref(db, `rooms/${current.id}`), { status: 'LEADERBOARD' });
@@ -232,8 +245,8 @@ export default function GamesPage({ persons }: Props) {
     return () => clearInterval(interval);
   }, [myPlayerId, submitAnswer, serverNow]);
 
-  const newPlayer = (): Player => ({
-    id: myPlayerId, name: playerName.trim(), score: 0, hasAnswered: false, hasLeft: false, connected: true, earnedPoints: 0,
+  const newPlayer = (id: string): Player => ({
+    id, name: pseudo, score: 0, hasAnswered: false, hasLeft: false, connected: true, earnedPoints: 0,
   });
 
   /** Exécute une action réseau en bloquant les doubles clics et en affichant les erreurs. */
@@ -252,60 +265,74 @@ export default function GamesPage({ persons }: Props) {
   };
 
   const createRoom = () => run(async () => {
-    if (!playerName.trim()) return setError('Entrez un pseudo.');
     const questions = generateQuestions(persons);
     if (questions.length === 0) return setError('Pas assez de données dans le fichier pour créer des questions.');
 
+    const playerId = newPlayerId();
     for (let attempt = 0; attempt < 100; attempt++) {
       const code = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
       const snapshot = await get(ref(db, `rooms/${code}`));
-      if (snapshot.exists() && serverNow() - (snapshot.val().createdAt || 0) < 3600000) continue;
+      if (snapshot.exists() && serverNow() - (snapshot.val().createdAt || 0) < ROOM_TTL_MS) continue;
 
       await set(ref(db, `rooms/${code}`), {
         id: code,
-        hostId: myPlayerId,
+        hostId: playerId,
         status: 'LOBBY',
+        isPrivate: false,
         currentQuestionIndex: 0,
         questionEndsAt: 0,
         createdAt: serverNow(),
         questions,
-        players: { [myPlayerId]: newPlayer() },
+        players: { [playerId]: newPlayer(playerId) },
       });
-      setRoomId(code);
+      setSession({ roomId: code, playerId });
       return;
     }
     setError('Aucun numéro de room libre. Réessayez.');
   });
 
-  const joinRoom = () => run(async () => {
-    if (!playerName.trim() || !inputRoomId) return setError('Entrez un pseudo et le code de la room.');
-    const code = inputRoomId.padStart(3, '0');
-    const snapshot = await get(ref(db, `rooms/${code}`));
-    const data = snapshot.val();
+  const joinRoom = (input: string) => run(async () => {
+    const code = input.padStart(3, '0');
+    const data = (await get(ref(db, `rooms/${code}`))).val();
     if (!data?.status) return setError("Cette room n'existe pas ou a expiré.");
     if (data.status === 'FINISHED') return setError('Cette partie est déjà terminée.');
-    if (!data.players?.[myPlayerId]) await set(ref(db, `rooms/${code}/players/${myPlayerId}`), newPlayer());
-    setRoomId(code);
+
+    // Même pseudo qu'un joueur parti : on reprend sa place et son score
+    const existing = (Object.values(data.players ?? {}) as Player[])
+      .find((p) => p.name && normalizePseudo(p.name) === normalizePseudo(pseudo));
+    if (existing) {
+      const wasMe = loadLastSession()?.playerId === existing.id;
+      if (isActive(existing) && !wasMe) return setError('Ce pseudo est déjà utilisé dans cette room.');
+      await update(ref(db, `rooms/${code}/players/${existing.id}`), { hasLeft: false, connected: true });
+      setSession({ roomId: code, playerId: existing.id });
+      return;
+    }
+    const playerId = newPlayerId();
+    await set(ref(db, `rooms/${code}/players/${playerId}`), newPlayer(playerId));
+    setSession({ roomId: code, playerId });
   });
 
   const leaveRoom = () => {
     const code = roomId;
+    const leaving = myPlayerId;
     setRoom(null);
-    setRoomId('');
+    setSession(null);
     setError('');
     runTransaction(ref(db, `rooms/${code}`), (data) => {
-      if (!data?.players?.[myPlayerId]) return data;
-      // En fin de partie on garde le joueur pour que les autres voient le classement
-      if (data.status === 'FINISHED') data.players[myPlayerId].hasLeft = true;
-      else delete data.players[myPlayerId];
-      const remaining = (Object.values(data.players) as Player[]).filter((p) => !p.hasLeft);
-      if (remaining.length === 0) return null;
-      if (data.hostId === myPlayerId) data.hostId = remaining[0].id;
+      if (!data?.players?.[leaving]) return data;
+      // Avant le lancement on retire le joueur ; ensuite il reste visible (grisé) et peut revenir
+      if (data.status === 'LOBBY') delete data.players[leaving];
+      else data.players[leaving].hasLeft = true;
+      const remaining = (Object.values(data.players ?? {}) as Player[]).filter((p) => p.name && !p.hasLeft);
+      if (remaining.length === 0 && (data.status === 'LOBBY' || data.status === 'FINISHED')) return null;
+      if (data.hostId === leaving && remaining.length > 0) data.hostId = (remaining.find(isActive) ?? remaining[0]).id;
       return data;
     }).catch((e) => console.error('Erreur au départ de la room :', e));
   };
 
-  const confirmLeave = () => { if (window.confirm('Quitter la partie ?')) leaveRoom(); };
+  const confirmLeave = () => {
+    if (window.confirm('Quitter la partie ? Vous pourrez la rejoindre tant qu’elle n’est pas terminée.')) leaveRoom();
+  };
 
   const goToQuestion = (index: number) => run(async () => {
     if (!room) return;
@@ -348,20 +375,15 @@ export default function GamesPage({ persons }: Props) {
 
   if (!room) {
     return (
-      <div className="games-container">
-        <div className="game-card welcome-card">
-          <h2>🎮 Quizz Multijoueur</h2>
-          <div className="multiplayer-form">
-            <input type="text" placeholder="Votre pseudo" aria-label="Votre pseudo" maxLength={20} autoComplete="nickname" value={playerName} onChange={(e) => setPlayerName(e.target.value)} className="text-input"/>
-            <button className="primary-btn" onClick={createRoom} disabled={busy}>Créer une Room</button>
-            <form className="join-group" onSubmit={(e) => { e.preventDefault(); joinRoom(); }}>
-              <input type="text" inputMode="numeric" maxLength={3} placeholder="Code (ex: 042)" aria-label="Code de la room" value={inputRoomId} onChange={(e) => setInputRoomId(e.target.value.replace(/\D/g, ''))} className="text-input"/>
-              <button type="submit" className="secondary-btn" disabled={busy}>Rejoindre</button>
-            </form>
-            {error && <p className="form-error" role="alert">{error}</p>}
-          </div>
-        </div>
-      </div>
+      <GameMenu
+        pseudo={pseudo}
+        busy={busy}
+        error={error}
+        onPseudo={setPseudo}
+        onCreate={createRoom}
+        onJoin={joinRoom}
+        onClearError={() => setError('')}
+      />
     );
   }
 
@@ -372,8 +394,16 @@ export default function GamesPage({ persons }: Props) {
           <h2>Room n° <span className="room-code">{room.id}</span></h2>
           <div className="players-list">
             <h4>Joueurs ({Object.keys(room.players || {}).length}) :</h4>
-            <ul>{Object.values(room.players || {}).map((p) => <li key={p.id}>👤 {p.name} {p.id === room.hostId && '(Hôte)'}{p.connected === false && ' 💤'}</li>)}</ul>
+            <ul>{Object.values(room.players || {}).map((p) => <li key={p.id} className={isActive(p) ? '' : 'away'}>👤 {p.name} {p.id === room.hostId && '(Hôte)'}{!isActive(p) && ' 💤'}</li>)}</ul>
           </div>
+          {isHost ? (
+            <label className="private-toggle">
+              <input type="checkbox" checked={!!room.isPrivate} onChange={(e) => update(ref(db, `rooms/${roomId}`), { isPrivate: e.target.checked })} />
+              <span>🔒 Room privée<small>Absente de la liste, accessible seulement avec le code</small></span>
+            </label>
+          ) : (
+            room.isPrivate && <p>🔒 Room privée</p>
+          )}
           {isHost ? <button className="primary-btn" onClick={() => goToQuestion(0)} disabled={busy}>Lancer 🚀</button> : <p>En attente de l'hôte...</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="link-btn" onClick={leaveRoom}>Quitter la room</button>
@@ -386,7 +416,8 @@ export default function GamesPage({ persons }: Props) {
     const currentQ = room.questions[room.currentQuestionIndex];
     const myPlayer = room.players[myPlayerId];
     const playersList = Object.values(room.players || {});
-    const answeredCount = playersList.filter(p => p.hasAnswered).length;
+    const activePlayers = playersList.filter(isActive);
+    const answeredCount = activePlayers.filter(p => p.hasAnswered).length;
 
     const isAnswered = !!myPlayer?.hasAnswered || room.status === 'LEADERBOARD';
     const options = currentQ.options ?? [];
@@ -411,12 +442,21 @@ export default function GamesPage({ persons }: Props) {
             <span>Question {room.currentQuestionIndex + 1} / {room.questions.length} · Room {room.id}</span>
             {room.status === 'PLAYING' && (
               <div className="header-right">
-                <span className="answered-badge">{answeredCount}/{playersList.length} ont répondu</span>
+                <span className="answered-badge">{answeredCount}/{activePlayers.length} ont répondu</span>
                 <span className={`timer-badge ${timeLeft <= 5 ? 'warning' : ''}`}>⏱️ {timeLeft}s</span>
               </div>
             )}
           </div>
 
+          {room.status === 'PLAYING' && (
+            <div className="chips players-strip">
+              {playersList.map(p => (
+                <span key={p.id} className={`chip ${isActive(p) ? '' : 'away'}`}>
+                  {p.hasAnswered && '✓ '}{p.name}{p.hasLeft ? ' (parti)' : p.connected === false ? ' (déconnecté)' : ''}
+                </span>
+              ))}
+            </div>
+          )}
           {error && <p className="form-error" role="alert">{error}</p>}
           <h3 className="prompt">{currentQ.prompt}</h3>
 
@@ -564,8 +604,8 @@ export default function GamesPage({ persons }: Props) {
                     const earned = p.earnedPoints || 0;
                     const prevScore = (p.score || 0) - earned;
                     return (
-                      <div key={p.id} className={`leaderboard-item ${p.id === myPlayerId ? 'highlight' : ''}`}>
-                        <span className="player-name">#{rank + 1} {p.name}</span>
+                      <div key={p.id} className={`leaderboard-item ${p.id === myPlayerId ? 'highlight' : ''} ${isActive(p) ? '' : 'away'}`}>
+                        <span className="player-name">#{rank + 1} {p.name}{p.hasLeft && ' (parti)'}</span>
                         <span className="player-points">
                           {prevScore} <span style={{ color: '#4caf50', fontWeight: 'bold' }}>+{earned}</span> pt(s)
                         </span>
@@ -599,7 +639,7 @@ export default function GamesPage({ persons }: Props) {
           <h2>{winners.length > 1 ? `Égalité : ${winners.join(' et ')} !` : `Victoire de ${winners[0]} !`}</h2>
           <div className="leaderboard-list">
             {sorted.map((p) => (
-              <div key={p.id} className={`leaderboard-item ${p.id === myPlayerId ? 'highlight' : ''}`}>
+              <div key={p.id} className={`leaderboard-item ${p.id === myPlayerId ? 'highlight' : ''} ${isActive(p) ? '' : 'away'}`}>
                 <span className="player-name">#{sorted.findIndex(o => o.score === p.score) + 1} {p.name}</span>
                 <span className="player-points">{p.score} pts</span>
               </div>

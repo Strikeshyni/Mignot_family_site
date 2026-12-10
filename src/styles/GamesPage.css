@@ -754,3 +754,66 @@
   .feedback-banner { padding: 16px; }
   .order-item { padding: 8px 10px; }
 }
+
+/* ==========================================
+   12. MENU, LISTE DES ROOMS, JOUEURS ABSENTS
+   ========================================== */
+.profile {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px;
+  margin-bottom: 8px;
+  background: #faf6f0;
+  border: 1px solid #ebdcd0;
+  border-radius: 14px;
+  text-align: left;
+}
+.profile .link-btn { margin-top: 0; }
+.profile-name { font-weight: 800; font-size: 18px; color: #3c2820; overflow-wrap: anywhere; }
+.profile-points { color: #7a2035; font-weight: 600; font-size: 14px; }
+
+.join-group { padding-top: 0; border-top: none; }
+.list-title { color: #5a4539; text-align: left; font-size: 14px; text-transform: uppercase; }
+.room-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+
+.room-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: #faf6f0;
+  border: 2px solid #ebdcd0;
+  border-radius: 14px;
+  color: #3c2820;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.room-item-head { display: flex; justify-content: space-between; gap: 8px; }
+.room-item-status { font-size: 13px; color: #8c7365; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: #f0e6da; color: #3c2820; border-radius: 12px; padding: 3px 10px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.players-strip { justify-content: center; margin-bottom: 16px; }
+
+.chip.away,
+.leaderboard-item.away,
+.players-list li.away { filter: grayscale(1); opacity: 0.45; }
+
+.private-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  text-align: left;
+  font-weight: 700;
+  color: #3c2820;
+  cursor: pointer;
+}
+.private-toggle input { width: 22px; height: 22px; accent-color: #7a2035; flex-shrink: 0; }
+.private-toggle small { display: block; font-weight: 400; color: #8c7365; }
