@@ -103,7 +103,8 @@ export default function GamesPage({ persons }: Props) {
     if (!roomId) return;
     return onValue(ref(db, `rooms/${roomId}`), (snapshot) => {
       const data = snapshot.val();
-      if (data?.status && data.players?.[myPlayerId]?.name) {
+      const mine = data?.players?.[myPlayerId];
+      if (data?.status && mine?.name && !mine.hasLeft) {
         // on ignore les entrées incomplètes (joueur parti au moment d'une déconnexion)
         const players = Object.fromEntries(Object.entries(data.players as Record<string, Player>).filter(([, p]) => p.name));
         setRoom({ ...data, players });

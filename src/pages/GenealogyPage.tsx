@@ -61,7 +61,6 @@ export default function GenealogyPage({ persons }: Props) {
   transformRef.current = transform;
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef({ cx: 0, cy: 0, dist: 0, start: transform, moved: false, tapId: '' });
-  const hasCenteredInitially = useRef(false);
 
   const personMap = useMemo(() => new Map(persons.map(p => [p.id, p])), [persons]);
   
@@ -313,21 +312,26 @@ export default function GenealogyPage({ persons }: Props) {
     return { founder: top, branches: top ? childrenOf(top.id).filter(c => c.conjoint || childrenOf(c.id).length) : [] };
   }, [persons]);
 
-  // Vue de départ : sur téléphone on démarre sur les ancêtres (lisible), sur ordinateur sur tout l'arbre
+  // Focus sur les ancêtres au lancement, et à chaque retour sur l'onglet Généalogie
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const init = () => {
-      if (hasCenteredInitially.current || !el.clientWidth || layout.memberX.size === 0) return;
-      hasCenteredInitially.current = true;
-      if (el.clientWidth <= MOBILE_BREAKPOINT && founder) centerOn(founder.id, false, false);
-      else fitAll(false);
+    let visible = false;
+    const focusFounder = () => {
+      if (!el.clientWidth) { visible = false; return; } // onglet masqué
+      if (visible || !founder) return;
+      visible = true;
+      setSelectedPerson(null);
+      setHistory([]);
+      setExpanded(false);
+      transformRef.current = { ...transformRef.current, scale: 0.8 };
+      centerOn(founder.id, false, false);
     };
-    init();
-    const observer = new ResizeObserver(init);
+    focusFounder();
+    const observer = new ResizeObserver(focusFounder);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [layout, founder, centerOn, fitAll]);
+  }, [founder, centerOn]);
 
   const zoomAt = useCallback((factor: number, px: number, py: number, smooth = false) => {
     setAnimate(smooth);
