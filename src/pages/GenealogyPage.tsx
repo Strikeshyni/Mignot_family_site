@@ -25,7 +25,7 @@ const NODE_DIAMETER = 112;
 const NODE_RADIUS = NODE_DIAMETER / 2;
 const PHOTO_DIAMETER = 54;
 const PHOTO_RADIUS = PHOTO_DIAMETER / 2;
-const GENERATION_GAP = 145;
+const GENERATION_GAP = 136;
 const TEXT_WIDTH = NODE_DIAMETER - 20;
 const MIN_SCALE = 0.015;
 const MAX_SCALE = 3;
@@ -319,6 +319,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       levels.get(level)!.push(person);
     });
 
+    let previousRingRadius = 0;
     Array.from(levels.keys()).sort((a, b) => a - b).forEach(level => {
       const members = levels.get(level) || [];
       const groups = new Map<string, Person[]>();
@@ -331,24 +332,32 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         groups.get(key)!.push(person);
       });
 
-      const assigned = new Set<string>();
       const familyGroups = Array.from(groups.entries()).map(([key, people]) => {
         const blocks: Person[][] = [];
-        people.forEach(person => {
-          if (assigned.has(person.id)) return;
+        const sortedPeople = [...people].sort((a, b) => a.id.localeCompare(b.id));
+        sortedPeople.forEach(person => {
+          const parentKey = [person.mere, person.pere].filter(Boolean).sort().join('::');
           const spouse = person.conjoint
             ? members.find(candidate => candidate.id === person.conjoint)
             : undefined;
-          if (spouse && spouse.id !== person.id && !assigned.has(spouse.id)) {
+          // Ne pas retirer un conjoint de sa propre fratrie : les liens de sang
+          // restent prioritaires pour éviter qu'un frère ou une sœur soit isolé(e).
+          const spouseParentKey = spouse
+            ? [spouse.mere, spouse.pere].filter(Boolean).sort().join('::')
+            : '';
+          if (spouse && spouse.id !== person.id && spouseParentKey === parentKey) {
             blocks.push([person, spouse].sort((a, b) => a.id.localeCompare(b.id)));
-            assigned.add(spouse.id);
           } else {
             blocks.push([person]);
           }
-          assigned.add(person.id);
         });
-        blocks.sort((a, b) => a[0].id.localeCompare(b[0].id));
-        const units = blocks.reduce((sum, block) => sum + (block.length === 2 ? 1.55 : 1), 0);
+
+        const siblingGap = 16;
+        const blockWidths = blocks.map(block =>
+          block.length === 2 ? NODE_DIAMETER * 2 + SPOUSE_GAP : NODE_DIAMETER
+        );
+        const width = blockWidths.reduce((sum, value) => sum + value, 0)
+          + Math.max(0, blocks.length - 1) * siblingGap;
         const parentPoints = people
           .flatMap(person => [person.mere, person.pere])
           .filter((id): id is string => Boolean(id))
@@ -360,51 +369,51 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
               parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length,
             )
           : Number.NaN;
-        return { key, blocks, units, targetAngle };
+        return { key, people, blocks, blockWidths, width, targetAngle };
       }).filter(group => group.blocks.length > 0);
 
       if (!familyGroups.length) return;
-      // Les familles sont placées sur le rayon qui passe par le milieu de leurs parents.
-      // Les familles sans parents connus sont réparties dans les espaces restants.
       const anchored = familyGroups.filter(group => Number.isFinite(group.targetAngle))
         .sort((a, b) => a.targetAngle - b.targetAngle);
       const unanchored = familyGroups.filter(group => !Number.isFinite(group.targetAngle));
       unanchored.forEach((group, index) => {
         group.targetAngle = anchored.length
-          ? anchored[(index * Math.max(1, anchored.length)) / Math.max(1, unanchored.length) | 0].targetAngle + Math.PI / Math.max(2, anchored.length)
+          ? anchored[Math.floor(index * anchored.length / unanchored.length)].targetAngle
+            + Math.PI / Math.max(2, anchored.length)
           : -Math.PI / 2 + (2 * Math.PI * index) / Math.max(1, unanchored.length);
       });
       familyGroups.sort((a, b) => a.targetAngle - b.targetAngle || a.key.localeCompare(b.key));
 
-      const radiusBase = level === 0 && members.length === 1 ? 0 : 145 + level * GENERATION_GAP;
-      const linearGap = NODE_DIAMETER + 18;
-      const groupGap = NODE_DIAMETER * (level <= 2 ? 0.3 : 0.45);
-      let radius = radiusBase;
+      // Chaque fratrie forme un seul bloc continu. Le rayon augmente seulement
+      // si la circonférence ne suffit pas à séparer les blocs sans chevauchement.
+      const familyGap = NODE_DIAMETER * 0.22;
+      let radius = level === 0 && members.length === 1
+        ? 0
+        : Math.max(145, previousRingRadius + NODE_DIAMETER + 24);
       if (radius > 0 && familyGroups.length > 1) {
-        // Agrandit le cercle si deux fratries sont trop proches angulairement,
-        // afin que leurs nœuds ne se chevauchent pas tout en gardant leur rayon parental.
         familyGroups.forEach((group, index) => {
           const next = familyGroups[(index + 1) % familyGroups.length];
           let delta = next.targetAngle - group.targetAngle;
           if (index === familyGroups.length - 1) delta += Math.PI * 2;
-          delta = Math.max(delta, 0.015);
-          const groupWidth = group.units * linearGap;
-          const nextWidth = next.units * linearGap;
-          radius = Math.max(radius, (groupWidth / 2 + nextWidth / 2 + groupGap) / delta);
+          delta = Math.max(delta, 0.001);
+          const requiredRadius = (group.width / 2 + next.width / 2 + familyGap) / delta;
+          radius = Math.max(radius, requiredRadius * 1.04);
         });
       }
+      previousRingRadius = radius;
 
       familyGroups.forEach(group => {
-        const totalWidth = group.units * linearGap;
+        const totalWidth = group.width;
         let consumed = 0;
-        group.blocks.forEach(block => {
-          const blockUnits = block.length === 2 ? 1.55 : 1;
-          const blockOffset = -totalWidth / 2 + (consumed + blockUnits / 2) * linearGap;
+        group.blocks.forEach((block, index) => {
+          const blockWidth = group.blockWidths[index];
+          const blockOffset = -totalWidth / 2 + consumed + blockWidth / 2;
           const centerAngle = group.targetAngle + blockOffset / (radius || 1);
           if (block.length === 2) {
-            const separation = (NODE_DIAMETER + SPOUSE_GAP) / (2 * (radius || 1));
-            block.forEach((person, index) => {
-              const angle = centerAngle + (index === 0 ? -separation / 2 : separation / 2);
+            // Les centres des deux conjoints sont séparés d'un diamètre complet + marge.
+            const separationAngle = (NODE_DIAMETER + SPOUSE_GAP) / (radius || 1);
+            block.forEach((person, personIndex) => {
+              const angle = centerAngle + (personIndex === 0 ? -separationAngle / 2 : separationAngle / 2);
               positions.set(person.id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, level });
             });
           } else {
@@ -414,7 +423,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
               level,
             });
           }
-          consumed += blockUnits;
+          consumed += blockWidth + 16;
         });
       });
     });
@@ -732,7 +741,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       <g
         key={p.id}
         data-pid={p.id}
-        transform={`translate(${point.x}, ${point.y}) scale(${Math.max(0.88, 1.14 - point.level * 0.035)})`}
+        transform={`translate(${point.x}, ${point.y}) scale(${Math.max(0.9, 1.12 - point.level * 0.035)})`}
         opacity={getOpacity(p.id)}
         className="tree-node circular-tree-node"
         tabIndex={0}
