@@ -127,6 +127,7 @@
 .tree-sub { font-size: 11px; fill: #8c7a6b; }
 .tree-link { fill: none; stroke: #a89487; stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
 .tree-union-line { fill: none; stroke: #a3827e; stroke-width: 2px; }
+.tree-generation-ring { fill: none; stroke: #d8cbb9; stroke-width: 1.5px; stroke-dasharray: 4 9; opacity: 0.7; pointer-events: none; }
 .circular-tree-node image { pointer-events: none; }
 
 /* --- Boutons de zoom --- */
