@@ -410,7 +410,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       });
 
       // Les personnes biologiquement issues de la génération sont regroupées
-      // par fratrie. Les conjoints extérieurs sont réservés à l'anneau précédent.
+      // par fratrie ; leurs conjoints sont ajoutés juste à côté sur le même anneau.
       const siblingMap = new Map<string, Person[]>();
       generation.forEach(person => {
         if (spouseIds.has(person.id)) return;
@@ -427,7 +427,11 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
           const spouse = person.conjoint ? personById.get(person.conjoint) : undefined;
           const sameParents = spouse
             && parentIdsOf(spouse).sort().join("::") === parentIdsOf(person).sort().join("::");
-          if (spouse && sameParents && depthById.get(spouse.id) === depth && !assigned.has(spouse.id)) {
+          const belongsBesidePartner = spouse && (
+            sameParents && depthById.get(spouse.id) === depth
+            || spouseDepthById.get(spouse.id) === depth
+          );
+          if (belongsBesidePartner && !assigned.has(spouse.id)) {
             blocks.push([person, spouse]);
             assigned.add(spouse.id);
           } else {
@@ -475,22 +479,12 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
 
       const totalArcWidth = familyGroups.reduce((sum, group) => sum + group.width, 0)
         + familyGap * familyGroups.length;
-      const generationRadiusNeeded = (totalArcWidth * 1.70) / (2 * Math.PI);
-      const spouseCount = spouseIds.size;
-      const spouseRadiusNeeded = spouseCount
-        ? (spouseCount * (NODE_DIAMETER + familyGap) * 1.18) / (2 * Math.PI)
-        : 0;
-
-      // Ordre strict des anneaux : conjoints de cette génération, puis
-      // descendants biologiques. Le cercle extérieur est dimensionné pour
-      // laisser assez de circonférence aux deux anneaux.
-      const spouseRadius = spouseCount
-        ? Math.max(previousGenerationRadius + nodeGap, spouseRadiusNeeded)
-        : previousGenerationRadius;
+      const generationRadiusNeeded = (totalArcWidth * 1.35) / (2 * Math.PI);
+      // Un seul anneau par génération : les conjoints occupent un emplacement
+      // adjacent à leur partenaire au lieu d'avoir leur propre cercle intérieur.
       const generationRadius = Math.max(
-        previousGenerationRadius + (spouseCount ? nodeGap * 2 : nodeGap),
+        previousGenerationRadius + nodeGap,
         generationRadiusNeeded,
-        spouseCount ? spouseRadius + nodeGap : 0,
       );
 
       // Répartit d'abord les familles sur le cercle des descendants, en gardant
@@ -503,7 +497,6 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       let angleCursor = Number.isFinite(familyGroups[0]?.targetAngle)
         ? familyGroups[0].targetAngle - firstGroupArc / 2
         : -Math.PI / 2;
-      const partnerAngles = new Map<string, number>();
       familyGroups.forEach(group => {
         // Répartit les groupes sur 360° : l'ancienne conversion largeur/rayon
         // laissait un arc inutilisé et concentrait visuellement les familles.
@@ -524,28 +517,10 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
               y: Math.sin(angle) * generationRadius + Math.sin(angle + Math.PI / 2) * xOffset,
               level: depth,
             });
-            if (person.conjoint) partnerAngles.set(person.conjoint, angle);
           });
           consumed += blockWidth + 40;
         });
         angleCursor += groupArc;
-      });
-
-      // Anneau intermédiaire des conjoints : même direction que leur partenaire,
-      // afin que chaque couple reste aligné radialement.
-      spouseIds.forEach(spouseId => {
-        const spouse = personById.get(spouseId);
-        if (!spouse) return;
-        const partner = persons.find(person => person.conjoint === spouseId
-          && depthById.get(person.id) === depth && !spouseIds.has(person.id));
-        if (!partner) return;
-        const angle = partnerAngles.get(spouseId);
-        if (angle === undefined) return;
-        positions.set(spouseId, {
-          x: Math.cos(angle) * spouseRadius,
-          y: Math.sin(angle) * spouseRadius,
-          level: depth,
-        });
       });
 
       previousGenerationRadius = generationRadius;
