@@ -75,6 +75,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const [suggestionFor, setSuggestionFor] = useState<string | null>(null);
   const [photoVersion, setPhotoVersion] = useState(0);
   const requestedPhotoIds = useRef(new Set<string>());
+  const requestedEntouragePhotoIds = useRef(new Set<string>());
 
   const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, scale: 0.8 });
   const [animate, setAnimate] = useState(false);
@@ -84,7 +85,10 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef({ cx: 0, cy: 0, dist: 0, start: transform, moved: false, tapId: '' });
 
-  useEffect(() => { requestedPhotoIds.current.clear(); }, [isUnlocked]);
+  useEffect(() => {
+    requestedPhotoIds.current.clear();
+    requestedEntouragePhotoIds.current.clear();
+  }, [isUnlocked]);
 
   useEffect(() => {
     const refresh = () => setPhotoVersion(v => v + 1);
@@ -642,6 +646,33 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       { label: 'Enfants', people: persons.filter(o => o.mere === p.id || o.pere === p.id) },
     ].filter(g => g.people.length > 0);
   };
+
+  // Charge en priorité les photos de la personne sélectionnée et de son entourage.
+  // Le chargement général de l'arbre continue indépendamment en arrière-plan.
+  useEffect(() => {
+    if (!isUnlocked || !selectedPerson) return;
+    const p = selectedPerson;
+    const entourageIds = [
+      p.id,
+      p.mere,
+      p.pere,
+      p.conjoint,
+      ...persons.filter(other => other.id !== p.id && (
+        (p.mere && (other.mere === p.mere || other.pere === p.mere)) ||
+        (p.pere && (other.mere === p.pere || other.pere === p.pere))
+      )).map(other => other.id),
+      ...persons.filter(other => other.mere === p.id || other.pere === p.id).map(other => other.id),
+    ].filter((id): id is string => Boolean(id));
+    const ids = Array.from(new Set(entourageIds)).filter(id =>
+      hasFamilyPhoto(id) && !requestedEntouragePhotoIds.current.has(id)
+    );
+    if (!ids.length) return;
+    ids.forEach(id => requestedEntouragePhotoIds.current.add(id));
+    void loadFamilyPhotos(ids, setFamilyPhotos).catch(error => {
+      ids.forEach(id => requestedEntouragePhotoIds.current.delete(id));
+      console.error('Chargement des photos de l’entourage impossible :', error);
+    });
+  }, [selectedPerson, persons, isUnlocked, photoVersion]);
 
   const onPhotoError = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.src = FALLBACK_SILHOUETTE; };
 
