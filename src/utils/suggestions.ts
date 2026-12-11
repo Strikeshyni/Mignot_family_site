@@ -22,6 +22,7 @@ export interface Suggestion {
   personne: CsvRecord;
   avant: CsvRecord | null;
   photoData?: string;
+  photoThumbnailData?: string;
 }
 
 export const toCsvRecord = (p: Person): CsvRecord => ({
