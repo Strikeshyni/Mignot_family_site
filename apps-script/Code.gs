@@ -85,7 +85,7 @@ function doPost(e) {
     let emailSent = true;
     try {
       MailApp.sendEmail(EMAIL, String(data.subject).slice(0, 200),
-        result.note + (photoSaved ? '\\nPhoto Drive enregistrée.' : '') + '\\n\\n' + String(data.body).slice(0, 5000));
+        result.note + (photoSaved ? '\nPhoto Drive enregistrée.' : '') + '\n\n' + String(data.body).slice(0, 5000));
     } catch (mailError) { emailSent = false; }
     return reply({ success: true, applied: result.applied || photoSaved, photoSaved: photoSaved, emailSent: emailSent });
   } catch (err) {
