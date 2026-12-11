@@ -595,6 +595,11 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
     }, smooth);
   }, [activeLayout, moveTo]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => fitAll(false), 0);
+    return () => window.clearTimeout(timer);
+  }, [viewMode, fitAll]);
+
   // L'ancêtre qui a le plus d'enfants sert de point de départ ; ses enfants forment les branches
   const { founder, branches } = useMemo(() => {
     const childrenOf = (id: string) => persons.filter(p => p.mere === id || p.pere === id);
