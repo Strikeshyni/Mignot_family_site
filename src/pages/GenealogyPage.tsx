@@ -18,14 +18,12 @@ interface Props {
 }
 
 const FOCUS_DIMMED_OPACITY = 0.4;
-const CARD_WIDTH = 140;
-const CARD_HEIGHT = 94;
-const PHOTO_DIAMETER = 46;
-const PHOTO_RADIUS = PHOTO_DIAMETER / 2; // la photo dépasse d'autant au-dessus de la bulle
-const SPOUSE_GAP = 36; // espace entre les deux bulles d'un couple
-const UNIT_GAP = 36; // espace entre deux familles voisines
-const LEVEL_HEIGHT = 168;
-const TEXT_WIDTH = CARD_WIDTH - 14;
+const NODE_DIAMETER = 112;
+const NODE_RADIUS = NODE_DIAMETER / 2;
+const PHOTO_DIAMETER = 54;
+const PHOTO_RADIUS = PHOTO_DIAMETER / 2;
+const GENERATION_GAP = 190;
+const TEXT_WIDTH = NODE_DIAMETER - 20;
 const MIN_SCALE = 0.015;
 const MAX_SCALE = 3;
 const MOBILE_BREAKPOINT = 800; // même valeur que dans GenealogyPage.css
@@ -321,6 +319,37 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
     return { memberX, levelMap, childrenByUnion, couples };
   }, [persons, personMap]);
 
+
+  // --- DISPOSITION RADIALE : une génération par cercle concentrique ---
+  const radialLayout = useMemo(() => {
+    const levels = new Map<number, Person[]>();
+    persons.forEach(person => {
+      const level = layout.levelMap.get(person.id) ?? 0;
+      if (!levels.has(level)) levels.set(level, []);
+      levels.get(level)!.push(person);
+    });
+
+    const positions = new Map<string, { x: number; y: number; level: number }>();
+    const sortedLevels = Array.from(levels.keys()).sort((a, b) => a - b);
+    sortedLevels.forEach(level => {
+      const members = (levels.get(level) || []).slice().sort((a, b) => a.id.localeCompare(b.id));
+      const count = members.length;
+      const minimumRadius = level === 0 ? (count <= 1 ? 0 : 105) : 150 + level * GENERATION_GAP;
+      const radius = count <= 1 && level === 0
+        ? 0
+        : Math.max(minimumRadius, (count * (NODE_DIAMETER + 24)) / (2 * Math.PI));
+      members.forEach((person, index) => {
+        const angle = -Math.PI / 2 + (2 * Math.PI * index) / Math.max(count, 1);
+        positions.set(person.id, {
+          x: Math.cos(angle) * radius,
+          y: Math.sin(angle) * radius,
+          level,
+        });
+      });
+    });
+    return positions;
+  }, [persons, layout]);
+
   // --- VUE : centrage, zoom ---
   const moveTo = useCallback((t: Transform, smooth = true) => {
     setAnimate(smooth);
@@ -329,19 +358,19 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
 
   const bounds = useMemo(() => {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    layout.memberX.forEach((x, id) => {
-      const y = (layout.levelMap.get(id) ?? 0) * LEVEL_HEIGHT;
-      minX = Math.min(minX, x);
-      maxX = Math.max(maxX, x + CARD_WIDTH);
-      minY = Math.min(minY, y - PHOTO_RADIUS);
-      maxY = Math.max(maxY, y + CARD_HEIGHT);
+    radialLayout.forEach(({ x, y }) => {
+      minX = Math.min(minX, x - NODE_RADIUS);
+      maxX = Math.max(maxX, x + NODE_RADIUS);
+      minY = Math.min(minY, y - NODE_RADIUS);
+      maxY = Math.max(maxY, y + NODE_RADIUS);
     });
+    if (!radialLayout.size) return { minX: 0, maxX: 1, minY: 0, maxY: 1 };
     return { minX, maxX, minY, maxY };
-  }, [layout]);
+  }, [radialLayout]);
 
   const fitAll = useCallback((smooth = true) => {
     const el = containerRef.current;
-    if (!el || !el.clientWidth || layout.memberX.size === 0) return;
+    if (!el || !el.clientWidth || radialLayout.size === 0) return;
     const { minX, maxX, minY, maxY } = bounds;
     const padding = 24;
     const scale = clampScale(Math.min(
@@ -354,24 +383,23 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       y: el.clientHeight / 2 - scale * (minY + maxY) / 2,
       scale,
     }, smooth);
-  }, [bounds, layout, moveTo]);
+  }, [bounds, radialLayout, moveTo]);
 
   // Centre une personne dans la partie de l'écran non couverte par le panneau
   const centerOn = useCallback((id: string, panelOpen: boolean, smooth = true) => {
     const el = containerRef.current;
-    const x = layout.memberX.get(id);
-    if (!el || x === undefined) return;
+    const point = radialLayout.get(id);
+    if (!el || !point) return;
     const mobile = window.innerWidth <= MOBILE_BREAKPOINT;
     const width = el.clientWidth - (panelOpen && !mobile ? PANEL_WIDTH : 0);
     const height = el.clientHeight * (panelOpen && mobile ? 1 - SHEET_RATIO : 1);
-    const y = (layout.levelMap.get(id) ?? 0) * LEVEL_HEIGHT;
     const scale = Math.max(0.8, Math.min(transformRef.current.scale, 1.3));
     moveTo({
-      x: width / 2 - scale * (x + CARD_WIDTH / 2),
-      y: height / 2 - scale * (y + (CARD_HEIGHT - PHOTO_RADIUS) / 2),
+      x: width / 2 - scale * point.x,
+      y: height / 2 - scale * point.y,
       scale,
     }, smooth);
-  }, [layout, moveTo]);
+  }, [radialLayout, moveTo]);
 
   // L'ancêtre qui a le plus d'enfants sert de point de départ ; ses enfants forment les branches
   const { founder, branches } = useMemo(() => {
@@ -523,121 +551,74 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   // --- DESSIN DES LIENS (Couples sans enfants + Divorces) ---
   const links = useMemo(() => {
     const paths: React.ReactNode[] = [];
-    
-    // 1. Dessiner TOUTES les lignes de couples (même sans enfants)
+    // Traits de couple
     layout.couples.forEach(couple => {
-      const { id1, id2, isDivorced, unionKey } = couple;
-      const p1X = layout.memberX.get(id1);
-      const p2X = layout.memberX.get(id2);
-      const p1Lvl = layout.levelMap.get(id1) || 0;
-
-      if (p1X !== undefined && p2X !== undefined) {
-        const leftX = Math.min(p1X, p2X);
-        const rightX = Math.max(p1X, p2X);
-        const minX = leftX + CARD_WIDTH;
-        const maxX = rightX;
-        const unionY = p1Lvl * LEVEL_HEIGHT + CARD_HEIGHT / 2;
-        const unionX = (minX + maxX) / 2;
-
-        paths.push(
-          <line 
-            key={`couple-${unionKey}`} 
-            x1={minX} y1={unionY} x2={maxX} y2={unionY} 
-            className="tree-union-line" 
-            strokeDasharray={isDivorced ? "6,6" : "none"} // Pointillé si divorcé
-          />
-        );
-        paths.push(<circle key={`dot-${unionKey}`} cx={unionX} cy={unionY} r={5} fill={isDivorced ? "#a3827e" : "#7a2035"} />);
-      }
+      const a = radialLayout.get(couple.id1);
+      const b = radialLayout.get(couple.id2);
+      if (!a || !b) return;
+      paths.push(
+        <line
+          key={`couple-${couple.unionKey}`}
+          x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+          className="tree-union-line"
+          strokeDasharray={couple.isDivorced ? '6,6' : 'none'}
+        />
+      );
     });
-
-    // 2. Dessiner les lignes vers les enfants
-    layout.childrenByUnion.forEach((childrenIds, unionKey) => {
-      const parents = unionKey.split('::');
-      let unionX = 0, unionY = 0;
-
-      if (parents.length === 2) {
-        const p1X = layout.memberX.get(parents[0]);
-        const p2X = layout.memberX.get(parents[1]);
-        const p1Lvl = layout.levelMap.get(parents[0]) || 0;
-        if (p1X === undefined || p2X === undefined) return;
-        const leftX = Math.min(p1X, p2X);
-        const rightX = Math.max(p1X, p2X);
-        unionY = p1Lvl * LEVEL_HEIGHT + CARD_HEIGHT / 2;
-        unionX = (leftX + CARD_WIDTH + rightX) / 2;
-      } else {
-        const p1X = layout.memberX.get(parents[0]);
-        const p1Lvl = layout.levelMap.get(parents[0]) || 0;
-        if (p1X === undefined) return;
-        unionX = p1X + CARD_WIDTH / 2;
-        unionY = p1Lvl * LEVEL_HEIGHT + CARD_HEIGHT;
-      }
-
-      // Le trait horizontal passe entre le bas des bulles parentes et le haut des photos des enfants
-      const parentTop = (layout.levelMap.get(parents[0]) || 0) * LEVEL_HEIGHT;
-      const busY = parentTop + (CARD_HEIGHT + LEVEL_HEIGHT - PHOTO_RADIUS) / 2;
-      const childCoords = childrenIds.map(id => (layout.memberX.get(id) ?? 0) + CARD_WIDTH / 2);
-      const minChildX = Math.min(...childCoords);
-      const maxChildX = Math.max(...childCoords);
-
-      let d = `M ${unionX} ${unionY} V ${busY} `;
-      // Toujours relié au point d'union, même avec un enfant unique décalé
-      d += `M ${Math.min(unionX, minChildX)} ${busY} H ${Math.max(unionX, maxChildX)} `;
-      childrenIds.forEach(id => {
-        const cx = (layout.memberX.get(id) ?? 0) + CARD_WIDTH / 2;
-        const cy = (layout.levelMap.get(id) ?? 0) * LEVEL_HEIGHT;
-        d += `M ${cx} ${busY} V ${cy - PHOTO_RADIUS} `;
-      });
-
-      paths.push(<path key={`rake-${unionKey}`} d={d} className="tree-link" />);
+    // Liens parents-enfants : chaque enfant est relié au milieu de ses parents connus.
+    persons.forEach(child => {
+      const childPoint = radialLayout.get(child.id);
+      if (!childPoint) return;
+      const parentPoints = [child.mere, child.pere]
+        .filter((id): id is string => Boolean(id))
+        .map(id => radialLayout.get(id))
+        .filter((point): point is { x: number; y: number; level: number } => Boolean(point));
+      if (!parentPoints.length) return;
+      const parentX = parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length;
+      const parentY = parentPoints.reduce((sum, point) => sum + point.y, 0) / parentPoints.length;
+      paths.push(
+        <line
+          key={`parent-${child.id}`}
+          x1={parentX} y1={parentY} x2={childPoint.x} y2={childPoint.y}
+          className="tree-link"
+        />
+      );
     });
-
     return paths;
-  }, [layout]);
+  }, [persons, radialLayout, layout]);
 
   const nodes = useMemo(() => persons.map(p => {
-    const x = layout.memberX.get(p.id) ?? 0;
-    const y = (layout.levelMap.get(p.id) ?? 0) * LEVEL_HEIGHT;
+    const point = radialLayout.get(p.id) || { x: 0, y: 0, level: 0 };
     const isFemale = p.sexe?.toUpperCase() === 'F';
     const isSelected = selectedPerson?.id === p.id;
     const { displayDate, ageText } = getFormattedDateAndAge(p);
     const name = getDisplayName(p);
-    const lines = [
-      ...wrapName(name, `600 13px ${FONT}`).map(text => ({ text, className: 'tree-name', height: 16 })),
-      ...(isUnlocked ? [displayDate, ageText].filter(Boolean).map(text => ({ text: truncate(text, `11px ${FONT}`), className: 'tree-sub', height: 14 })) : []),
-    ];
-    // Bloc de texte centré dans l'espace libre sous la photo
-    let lineY = (CARD_HEIGHT + PHOTO_RADIUS - lines.reduce((sum, l) => sum + l.height, 0)) / 2;
+    const shortName = truncate(name, `600 11px ${FONT}`);
     const stroke = isFemale ? '#d98293' : '#7b9cb8';
-
     return (
       <g
         key={p.id}
         data-pid={p.id}
-        transform={`translate(${x}, ${y})`}
+        transform={`translate(${point.x}, ${point.y})`}
         opacity={getOpacity(p.id)}
-        className="tree-node"
+        className="tree-node circular-tree-node"
         tabIndex={0}
         role="button"
         aria-label={name}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(p); } }}
       >
         <title>{[name, ...(isUnlocked ? [displayDate, ageText] : [])].filter(Boolean).join(' · ')}</title>
-        <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx={12} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 3.5 : 1.5} />
-        <clipPath id={`clip-${p.id}`}><circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} /></clipPath>
-        <circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} fill="#e5dacb" />
-        <image data-photo-id={p.id} href={getPhotoUrl(p.id)} x={CARD_WIDTH / 2 - PHOTO_RADIUS} y={-PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
-        <circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} fill="none" stroke={isSelected ? '#7a2035' : stroke} strokeWidth={2} />
-        {/* Texte SVG : foreignObject est mal placé sur certains navigateurs (Safari iPhone) */}
-        {lines.map((line, i) => {
-          const baseline = lineY + line.height * 0.75;
-          lineY += line.height;
-          return <text key={i} x={CARD_WIDTH / 2} y={baseline} textAnchor="middle" className={line.className}>{line.text}</text>;
-        })}
+        <circle r={NODE_RADIUS} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 4 : 2} />
+        <clipPath id={`clip-${p.id}`}><circle cx="0" cy="-19" r={PHOTO_RADIUS} /></clipPath>
+        <circle cx="0" cy="-19" r={PHOTO_RADIUS} fill="#e5dacb" />
+        <image data-photo-id={p.id} href={getPhotoUrl(p.id)} x={-PHOTO_RADIUS} y={-19 - PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
+        <circle cx="0" cy="-19" r={PHOTO_RADIUS} fill="none" stroke={isSelected ? '#7a2035' : stroke} strokeWidth="1.5" />
+        <text x="0" y="24" textAnchor="middle" className="tree-name circular-tree-name">{shortName}</text>
+        {isUnlocked && displayDate && <text x="0" y="39" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(displayDate, `10px ${FONT}`)}</text>}
+        {isUnlocked && ageText && <text x="0" y="51" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(ageText, `10px ${FONT}`)}</text>}
       </g>
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [persons, layout, selectedPerson, closeFamily, isUnlocked, photoVersion]);
+  }), [persons, radialLayout, selectedPerson, closeFamily, isUnlocked, photoVersion]);
 
   const query = normalize(search.trim());
   const results = query
