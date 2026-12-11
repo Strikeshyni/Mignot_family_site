@@ -130,24 +130,23 @@ export function getFormattedDateAndAge(p: Person): { displayDate: string; ageTex
   return { displayDate, ageText };
 }
 
-// Importation automatique de toutes les images du dossier
-const photos = import.meta.glob<string>('../assets/photos/*.{png,jpg,jpeg,PNG,JPG,JPEG}', {
-  eager: true,
-  import: 'default',
-});
+// Les photos sont chargées depuis le dossier Drive privé après authentification.
+let familyPhotos: Record<string, string> = {};
+
+export function setFamilyPhotos(photos: Record<string, string>): void {
+  familyPhotos = photos;
+}
+
+export function clearFamilyPhotos(): void {
+  familyPhotos = {};
+}
 
 export function getPhotoUrl(id: string): string {
-  // Recherche du fichier qui correspond à l'ID (ex: "id_123.jpg")
-  const matchedPath = Object.keys(photos).find((path) => {
-    const filename = path.split('/').pop()?.split('.')[0];
-    return filename === id;
-  });
-
-  return matchedPath ? photos[matchedPath] : FALLBACK_SILHOUETTE;
+  return familyPhotos[id] || FALLBACK_SILHOUETTE;
 }
 
 export function hasPhoto(id: string): boolean {
-  return getPhotoUrl(id) !== FALLBACK_SILHOUETTE;
+  return Boolean(familyPhotos[id]);
 }
 
 export function getCloseFamilyIds(target: Person, persons: Person[]): Set<string> {
