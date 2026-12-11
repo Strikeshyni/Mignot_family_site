@@ -350,12 +350,19 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
             ? [spouse.mere, spouse.pere].filter(Boolean).sort().join('::')
             : '';
           const thisParents = [person.mere, person.pere].filter(Boolean).sort().join('::');
-          // Les conjoints ne sont pas placés sur l'anneau des générations :
-          // ils seront positionnés sur un anneau intérieur dédié.
-          blocks.push([person]);
-          assigned.add(person.id);
+          if (spouse && spouse.id !== person.id && !assigned.has(spouse.id)
+            && spouseParents === thisParents && (layout.levelMap.get(spouse.id) ?? 0) === level) {
+            blocks.push([person, spouse]);
+            assigned.add(person.id);
+            assigned.add(spouse.id);
+          } else {
+            blocks.push([person]);
+            assigned.add(person.id);
+          }
         });
-        const widths = blocks.map(() => NODE_DIAMETER);
+        const widths = blocks.map(block => block.length === 2
+          ? NODE_DIAMETER * 2 + SPOUSE_GAP
+          : NODE_DIAMETER);
         const width = widths.reduce((sum, value) => sum + value, 0)
           + Math.max(0, blocks.length - 1) * 12;
         const parentPoints = siblings
@@ -403,14 +410,13 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
           const blockWidth = group.widths[index];
           const offset = -group.width / 2 + consumed + blockWidth / 2;
           const centerAngle = groupCenter + offset / (radius || 1);
-          const person = block[0];
-          positions.set(person.id, {
+          positions.set(block[0].id, {
             x: Math.cos(centerAngle) * radius,
             y: Math.sin(centerAngle) * radius,
             level,
           });
-          const spouse = person.conjoint ? personById.get(person.conjoint) : undefined;
-          if (spouse && spouse.id !== person.id && !positions.has(spouse.id)
+          const spouse = block[0].conjoint ? personById.get(block[0].conjoint) : undefined;
+          if (spouse && spouse.id !== block[0].id && !positions.has(spouse.id)
             && (layout.levelMap.get(spouse.id) ?? 0) === level) {
             const innerRadius = Math.max(0, radius - NODE_DIAMETER * 1.35);
             positions.set(spouse.id, {
@@ -678,10 +684,17 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       const parentX = parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length;
       const parentY = parentPoints.reduce((sum, point) => sum + point.y, 0) / parentPoints.length;
 
-      // L'axe de filiation est centré uniquement sur les enfants biologiques.
-      // Les conjoints sont sur l'anneau intérieur et ne décalent pas cet axe.
+      // Le milieu tient compte de chaque frère/sœur et de son conjoint.
       const familyMembers = new Map<string, Person>();
-      siblings.forEach(sibling => familyMembers.set(sibling.id, sibling));
+      siblings.forEach(sibling => {
+        familyMembers.set(sibling.id, sibling);
+        if (sibling.conjoint) {
+          const spouse = personMap.get(sibling.conjoint);
+          if (spouse && radialLayout.get(spouse.id)?.level === (radialLayout.get(sibling.id)?.level)) {
+            familyMembers.set(spouse.id, spouse);
+          }
+        }
+      });
       const familyPoints = Array.from(familyMembers.keys())
         .map(id => radialLayout.get(id))
         .filter((point): point is { x: number; y: number; level: number } => Boolean(point));
