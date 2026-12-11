@@ -290,7 +290,11 @@
 }
 
 .photo-grid {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.photo-grid:has(.option-btn:nth-child(4):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .option-btn {
@@ -333,6 +337,30 @@
 
 .option-label {
   word-break: break-word;
+}
+
+@media (max-width: 480px) {
+  .photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .option-img-wrapper img {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+.photo-only-btn {
+  flex-direction: column;
+  padding: 18px 12px;
+  min-height: 120px;
+}
+
+.photo-only-btn .option-label {
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 4px;
 }
 
 /* États après sélection */
@@ -707,7 +735,87 @@
 }
 
 /* ==========================================
-   11. TÉLÉPHONE & ACCESSIBILITÉ
+11. LISTE DÉROULANTE : MOIS DE NAISSANCE (BIRTH_MONTH)
+   ========================================== */
+.select-question-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  max-width: 400px;
+  margin: 16px auto 0;
+}
+
+.month-select-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.month-select {
+  width: 100%;
+  padding: 14px 44px 14px 18px;
+  border: 2px solid #ebdcd0;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #3c2820;
+  background-color: #faf6f0;
+  cursor: pointer;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: all 0.2s ease;
+  box-sizing: border-box;
+}
+
+.month-select-wrap::after {
+  content: "▾";
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #7a2035;
+  font-size: 16px;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .month-select:hover:not(:disabled) {
+    border-color: #7a2035;
+    background-color: #f7ede8;
+  }
+}
+
+.month-select:focus {
+  border-color: #7a2035;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(122, 32, 53, 0.1);
+}
+
+.month-select.correct {
+  background-color: #e8f5e9;
+  border-color: #2e7d32;
+  color: #1b5e20;
+}
+
+.month-select.wrong {
+  background-color: #ffebee;
+  border-color: #c62828;
+  color: #b71c1c;
+}
+
+.month-select:disabled {
+  opacity: 0.85;
+  cursor: not-allowed;
+}
+
+.validate-select-btn {
+  width: 100%;
+}
+
+/* ==========================================
+   12. TÉLÉPHONE & ACCESSIBILITÉ
    ========================================== */
 .text-input { font-size: 16px; min-width: 0; }
 .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -28,6 +28,7 @@ interface Player {
   choice?: number;
   value?: number;
   order?: string[];
+  monthValue?: string;
 }
 
 interface RoomState {
@@ -44,7 +45,11 @@ interface RoomState {
   correctAnswerOrder?: string[];
 }
 
-type Answer = Pick<Player, 'choice' | 'value' | 'order'> & { isCorrect: boolean; points: number; timedOut: boolean };
+type Answer = Pick<Player, 'choice' | 'value' | 'order' | 'monthValue'> & {
+  isCorrect: boolean;
+  points: number;
+  timedOut: boolean;
+};
 
 const TIMEOUT_GRACE_MS = 1500; // laisse aux téléphones le temps d'envoyer leur réponse
 const HOST_TAKEOVER_MS = 8000;
@@ -54,7 +59,9 @@ const durationOf = (q: Question) => (q.type === 'ORDER_BY_AGE' ? 30000 : 20000);
 const isActive = (p: Player) => !p.hasLeft && p.connected !== false;
 const newPlayerId = () => 'player_' + Math.random().toString(36).substring(2, 9);
 
-const onPhotoError = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.src = FALLBACK_SILHOUETTE; };
+const onPhotoError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+  e.currentTarget.src = FALLBACK_SILHOUETTE;
+};
 
 const orderAnswer = (q: Question, order: Person[], timedOut: boolean): Answer => {
   const good = order.filter((p, i) => p.id === q.correctOrderIds![i]).length;
@@ -64,6 +71,12 @@ const orderAnswer = (q: Question, order: Person[], timedOut: boolean): Answer =>
 const sliderAnswer = (q: Question, value: number, timedOut: boolean): Answer => {
   const isCorrect = value === q.correctCount;
   return { isCorrect, points: isCorrect ? 1 : 0, timedOut, value };
+};
+
+const monthAnswer = (q: Question, monthValue: string, timedOut: boolean): Answer => {
+  const selectedLabel = q.selectOptions?.find((opt) => opt.value === monthValue)?.label ?? '';
+  const isCorrect = !!monthValue && selectedLabel === q.correctAnswerLabel;
+  return { isCorrect, points: isCorrect ? 1 : 0, timedOut, monthValue };
 };
 
 export default function GamesPage({ persons }: Props) {
@@ -79,6 +92,7 @@ export default function GamesPage({ persons }: Props) {
   const serverOffset = useRef(0);
 
   const [sliderValue, setSliderValue] = useState(0);
+  const [selectedMonth, setSelectedMonth] = useState('');
   const [userOrder, setUserOrder] = useState<Person[]>([]);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const sliderTouched = useRef(false);
@@ -91,6 +105,8 @@ export default function GamesPage({ persons }: Props) {
   userOrderRef.current = userOrder;
   const sliderValueRef = useRef(sliderValue);
   sliderValueRef.current = sliderValue;
+  const selectedMonthRef = useRef(selectedMonth);
+  selectedMonthRef.current = selectedMonth;
 
   useEffect(() => { saveSession(session); }, [session]);
   useEffect(() => { savePseudo(pseudo); }, [pseudo]);
@@ -108,7 +124,10 @@ export default function GamesPage({ persons }: Props) {
         // on ignore les entrées incomplètes (joueur parti au moment d'une déconnexion)
         const players = Object.fromEntries(Object.entries(data.players as Record<string, Player>).filter(([, p]) => p.name));
         setRoom({ ...data, players });
-      } else { setRoom(null); setSession(null); }
+      } else {
+        setRoom(null);
+        setSession(null);
+      }
     });
   }, [roomId, myPlayerId]);
 
@@ -122,7 +141,10 @@ export default function GamesPage({ persons }: Props) {
       if (s.val() !== true) return;
       onDisconnect(meRef).set(false).then(() => set(meRef, true));
     });
-    return () => { unsubscribe(); onDisconnect(meRef).cancel(); };
+    return () => {
+      unsubscribe();
+      onDisconnect(meRef).cancel();
+    };
   }, [inRoom, roomId, myPlayerId]);
 
   // Si l'hôte disparaît, un autre joueur prend le relais
@@ -159,13 +181,16 @@ export default function GamesPage({ persons }: Props) {
     if (!questionKey) return;
     const current = roomRefState.current!;
     const q = current.questions[current.currentQuestionIndex];
-    const me = current.players[myPlayerId];
+    const currentMe = current.players[myPlayerId];
     sliderTouched.current = false;
-    setSliderValue(me?.hasAnswered ? me.value ?? 0 : 0);
+    setSliderValue(currentMe?.hasAnswered ? currentMe.value ?? 0 : 0);
+    setSelectedMonth(currentMe?.hasAnswered ? currentMe.monthValue ?? '' : '');
     const items = q.itemsToOrder ?? [];
-    setUserOrder(me?.hasAnswered && me.order
-      ? me.order.map((id) => items.find((p) => p.id === id)!).filter(Boolean)
-      : items);
+    setUserOrder(
+      currentMe?.hasAnswered && currentMe.order
+        ? currentMe.order.map((id) => items.find((p) => p.id === id)!).filter(Boolean)
+        : items
+    );
     setDraggedId(null);
     setError('');
     containerRef.current?.scrollTo({ top: 0 });
@@ -184,8 +209,8 @@ export default function GamesPage({ persons }: Props) {
     try {
       await runTransaction(ref(db, `rooms/${current.id}`), (data) => {
         if (!data) return data;
-        const me = data.players?.[myPlayerId];
-        if (!me || me.hasAnswered || data.currentQuestionIndex !== index) return data;
+        const player = data.players?.[myPlayerId];
+        if (!player || player.hasAnswered || data.currentQuestionIndex !== index) return data;
 
         const totalPlayers = (Object.values(data.players) as Player[]).filter((p) => p.name && isActive(p)).length;
         let points = answer.points;
@@ -201,8 +226,8 @@ export default function GamesPage({ persons }: Props) {
           }
         }
 
-        Object.assign(me, {
-          score: (me.score || 0) + points,
+        Object.assign(player, {
+          score: (player.score || 0) + points,
           earnedPoints: points,
           hasAnswered: true,
           lastCorrect: answer.isCorrect,
@@ -210,6 +235,7 @@ export default function GamesPage({ persons }: Props) {
           choice: answer.choice ?? null,
           value: answer.value ?? null,
           order: answer.order ?? null,
+          monthValue: answer.monthValue ?? null,
         });
         return data;
       });
@@ -227,12 +253,13 @@ export default function GamesPage({ persons }: Props) {
       if (!current || current.status !== 'PLAYING') return;
 
       const late = serverNow() - current.questionEndsAt;
-      const me = current.players[myPlayerId];
+      const player = current.players[myPlayerId];
 
-      if (late >= 0 && me && !me.hasAnswered) {
+      if (late >= 0 && player && !player.hasAnswered) {
         const q = current.questions[current.currentQuestionIndex];
         if (q.type === 'ORDER_BY_AGE') submitAnswer(orderAnswer(q, userOrderRef.current, true));
         else if (q.type === 'COUNT_CHILDREN' && sliderTouched.current) submitAnswer(sliderAnswer(q, sliderValueRef.current, true));
+        else if (q.type === 'BIRTH_MONTH' && selectedMonthRef.current) submitAnswer(monthAnswer(q, selectedMonthRef.current, true));
         else submitAnswer({ isCorrect: false, points: 0, timedOut: true });
       }
 
@@ -422,7 +449,12 @@ export default function GamesPage({ persons }: Props) {
 
     const isAnswered = !!myPlayer?.hasAnswered || room.status === 'LEADERBOARD';
     const options = currentQ.options ?? [];
-    const isPhotoOnlyQuestion = (currentQ.type === 'MATCH_PHOTO' || currentQ.type === 'FIND_PARENT') && options.every(o => o.photoUrl);
+    const isPhotoOnlyQuestion =
+      (currentQ.type === 'MATCH_PHOTO' ||
+        currentQ.type === 'FIND_PARENT' ||
+        currentQ.type === 'INTRUDER') &&
+      options.length > 0 &&
+      options.every((o) => !!o.photoUrl);
     const showResults = room.status === 'LEADERBOARD';
     const selectedOption = myPlayer?.hasAnswered ? myPlayer.choice ?? null : null;
     const isCorrect = !!myPlayer?.hasAnswered && !!myPlayer.lastCorrect;
@@ -430,11 +462,24 @@ export default function GamesPage({ persons }: Props) {
     const timeLeft = Math.min(durationOf(currentQ) / 1000, Math.max(0, Math.ceil((room.questionEndsAt - now) / 1000)));
 
     let explanation = `La bonne réponse était : ${currentQ.correctAnswerLabel}`;
-    if (selectedOption !== null && options[selectedOption]) {
-      explanation = isCorrect ? options[selectedOption].explanation : `${options[selectedOption].explanation} La bonne réponse était : ${currentQ.correctAnswerLabel}.`;
+    if (currentQ.type === 'BIRTH_MONTH') {
+      const chosenLabel = currentQ.selectOptions?.find((opt) => opt.value === selectedMonth)?.label;
+      if (isCorrect) {
+        explanation = `Exact ! Le mois de naissance est bien ${currentQ.correctAnswerLabel}. ${currentQ.targetName} est né(e) le ${currentQ.targetBirthDate}.`;
+      } else if (chosenLabel) {
+        explanation = `Vous avez choisi ${chosenLabel}. Mais ${currentQ.targetName} est né(e) le ${currentQ.targetBirthDate}.`;
+      }
+    } else if (selectedOption !== null && options[selectedOption]) {
+      explanation = isCorrect
+        ? options[selectedOption].explanation
+        : `${options[selectedOption].explanation} La bonne réponse était : ${currentQ.correctAnswerLabel}.`;
     } else if (isCorrect) {
       explanation = `C'était bien : ${currentQ.correctAnswerLabel}`;
     }
+
+    const monthSelectClass = showResults
+      ? (isCorrect ? 'correct' : 'wrong')
+      : '';
 
     return (
       <div className="games-container" ref={containerRef}>
@@ -474,30 +519,57 @@ export default function GamesPage({ persons }: Props) {
             </div>
           )}
 
-          {currentQ.type === 'COUNT_CHILDREN' ? (
+          {currentQ.type === 'BIRTH_MONTH' ? (
+            <div className="select-question-container">
+              <div className="month-select-wrap">
+                <select
+                  className={`month-select ${monthSelectClass}`}
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  disabled={isAnswered}
+                  aria-label="Mois de naissance"
+                >
+                  <option value="">-- Choisissez un mois --</option>
+                  {(currentQ.selectOptions ?? []).map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {!isAnswered && (
+                <button
+                  className="primary-btn validate-select-btn"
+                  disabled={!selectedMonth}
+                  onClick={() => submitAnswer(monthAnswer(currentQ, selectedMonth, false))}
+                >
+                  Valider
+                </button>
+              )}
+            </div>
+          ) : currentQ.type === 'COUNT_CHILDREN' ? (
             <div className="slider-question-container">
               <div className="slider-wrap">
-                <span 
-                  className="slider-val" 
-                  style={{ 
-                    color: showResults 
-                      ? (sliderValue === currentQ.correctCount ? '#4caf50' : '#f44336') 
+                <span
+                  className="slider-val"
+                  style={{
+                    color: showResults
+                      ? (sliderValue === currentQ.correctCount ? '#4caf50' : '#f44336')
                       : (isAnswered ? '#8c7365' : 'inherit'),
                     fontWeight: isAnswered ? 'bold' : 'normal'
                   }}
                 >
                   {sliderValue} enfant(s)
                 </span>
-                <input 
-                  type="range" 
-                  min="0" 
-                  max="15" 
-                  value={sliderValue} 
-                  onChange={(e) => { sliderTouched.current = true; setSliderValue(parseInt(e.target.value, 10)); }} 
+                <input
+                  type="range"
+                  min="0"
+                  max="15"
+                  value={sliderValue}
+                  onChange={(e) => { sliderTouched.current = true; setSliderValue(parseInt(e.target.value, 10)); }}
                   aria-label="Nombre d'enfants"
-                  
-                  disabled={isAnswered} 
-                  className="children-slider" 
+                  disabled={isAnswered}
+                  className="children-slider"
                 />
               </div>
               {!isAnswered && (
@@ -548,7 +620,7 @@ export default function GamesPage({ persons }: Props) {
               {options.map((opt, idx) => {
                 let btnClass = 'option-btn';
                 if (isPhotoOnlyQuestion) btnClass += ' photo-only-btn';
-                
+
                 if (showResults) {
                   if (opt.isCorrect) btnClass += ' correct';
                   else if (selectedOption === idx) btnClass += ' wrong';
@@ -559,9 +631,20 @@ export default function GamesPage({ persons }: Props) {
                 }
 
                 return (
-                  <button key={`${room.currentQuestionIndex}-${idx}`} className={btnClass} onClick={() => submitAnswer({ isCorrect: opt.isCorrect, points: 0, timedOut: false, choice: idx })} disabled={isAnswered}>
-                    {opt.photoUrl && <div className="option-img-wrapper"><img src={opt.photoUrl} alt="Option" onError={onPhotoError} /></div>}
-                    {(!isPhotoOnlyQuestion || showResults) && <span className="option-label">{opt.label}</span>}
+                  <button
+                    key={`${room.currentQuestionIndex}-${idx}`}
+                    className={btnClass}
+                    onClick={() => submitAnswer({ isCorrect: opt.isCorrect, points: 0, timedOut: false, choice: idx })}
+                    disabled={isAnswered}
+                  >
+                    {opt.photoUrl && (
+                      <div className="option-img-wrapper">
+                        <img src={opt.photoUrl} alt={showResults ? opt.label : 'Choix'} onError={onPhotoError} />
+                      </div>
+                    )}
+                    {(!isPhotoOnlyQuestion || showResults) && (
+                      <span className="option-label">{opt.label}</span>
+                    )}
                   </button>
                 );
               })}
