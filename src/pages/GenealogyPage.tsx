@@ -858,7 +858,8 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         );
       }
       if (viewMode === 'tree') {
-        paths.push(<circle key={`couple-dot-${couple.unionKey}`} cx={(a.x + b.x) / 2} cy={unionY} r={5} fill={couple.isDivorced ? '#a3827e' : '#7a2035'} />);
+        const treeUnionY = a.level * 168 + 47;
+        paths.push(<circle key={`couple-dot-${couple.unionKey}`} cx={(a.x + b.x) / 2} cy={treeUnionY} r={5} fill={couple.isDivorced ? '#a3827e' : '#7a2035'} />);
       }
     });
     // En mode circulaire, conserver les liaisons directes historiques.
