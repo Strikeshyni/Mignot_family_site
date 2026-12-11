@@ -324,7 +324,16 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
     Array.from(levels.keys()).sort((a, b) => a - b).forEach(level => {
       const members = levels.get(level) || [];
       const siblingMap = new Map<string, Person[]>();
+      const spouseIds = new Set<string>();
       members.forEach(person => {
+        const spouse = person.conjoint ? personById.get(person.conjoint) : undefined;
+        if (!spouse || spouse.id === person.id) return;
+        const ownParents = [person.mere, person.pere].filter(Boolean).sort().join('::');
+        const spouseParents = [spouse.mere, spouse.pere].filter(Boolean).sort().join('::');
+        if (ownParents !== spouseParents) spouseIds.add(spouse.id);
+      });
+      members.forEach(person => {
+        if (spouseIds.has(person.id)) return;
         const parentIds = [person.mere, person.pere].filter((id): id is string => Boolean(id)).sort();
         const key = parentIds.length ? parentIds.join('::') : `root::${person.id}`;
         if (!siblingMap.has(key)) siblingMap.set(key, []);
@@ -341,19 +350,12 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
             ? [spouse.mere, spouse.pere].filter(Boolean).sort().join('::')
             : '';
           const thisParents = [person.mere, person.pere].filter(Boolean).sort().join('::');
-          if (spouse && spouse.id !== person.id && !assigned.has(spouse.id)
-            && spouseParents === thisParents && (layout.levelMap.get(spouse.id) ?? 0) === level) {
-            blocks.push([person, spouse]);
-            assigned.add(person.id);
-            assigned.add(spouse.id);
-          } else {
-            blocks.push([person]);
-            assigned.add(person.id);
-          }
+          // Les conjoints ne sont pas placés sur l'anneau des générations :
+          // ils seront positionnés sur un anneau intérieur dédié.
+          blocks.push([person]);
+          assigned.add(person.id);
         });
-        const widths = blocks.map(block => block.length === 2
-          ? NODE_DIAMETER * 2 + SPOUSE_GAP
-          : NODE_DIAMETER);
+        const widths = blocks.map(() => NODE_DIAMETER);
         const width = widths.reduce((sum, value) => sum + value, 0)
           + Math.max(0, blocks.length - 1) * 12;
         const parentPoints = siblings
@@ -401,16 +403,19 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
           const blockWidth = group.widths[index];
           const offset = -group.width / 2 + consumed + blockWidth / 2;
           const centerAngle = groupCenter + offset / (radius || 1);
-          if (block.length === 2) {
-            const separation = (NODE_DIAMETER + SPOUSE_GAP) / (radius || 1);
-            block.forEach((person, personIndex) => {
-              const angle = centerAngle + (personIndex === 0 ? -separation / 2 : separation / 2);
-              positions.set(person.id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, level });
-            });
-          } else {
-            positions.set(block[0].id, {
-              x: Math.cos(centerAngle) * radius,
-              y: Math.sin(centerAngle) * radius,
+          const person = block[0];
+          positions.set(person.id, {
+            x: Math.cos(centerAngle) * radius,
+            y: Math.sin(centerAngle) * radius,
+            level,
+          });
+          const spouse = person.conjoint ? personById.get(person.conjoint) : undefined;
+          if (spouse && spouse.id !== person.id && !positions.has(spouse.id)
+            && (layout.levelMap.get(spouse.id) ?? 0) === level) {
+            const innerRadius = Math.max(0, radius - NODE_DIAMETER * 1.35);
+            positions.set(spouse.id, {
+              x: Math.cos(centerAngle) * innerRadius,
+              y: Math.sin(centerAngle) * innerRadius,
               level,
             });
           }
