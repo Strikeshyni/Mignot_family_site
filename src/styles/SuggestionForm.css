@@ -1,0 +1,177 @@
+.suggestion-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(59, 45, 40, 0.45);
+}
+
+.suggestion-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 520px;
+  max-height: 100%;
+  background: #f7f3ec;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.suggestion-modal header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 10px 18px;
+  border-bottom: 1px solid #dcd3c5;
+}
+
+.suggestion-modal h2 { font-size: 1.1rem; color: #7a2035; }
+.suggestion-modal h3 { font-size: 0.95rem; color: #7a2035; }
+
+.suggestion-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px calc(20px + env(safe-area-inset-bottom));
+}
+
+.suggestion-body > * { flex-shrink: 0; }
+
+.suggestion-body label,
+.suggestion-body legend,
+.picker-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #6d5c50;
+}
+
+.suggestion-body fieldset { border: none; min-width: 0; }
+.suggestion-body legend { margin-bottom: 4px; }
+
+.suggestion-body input,
+.suggestion-body select,
+.suggestion-body textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  background: #ffffff;
+  border: 1px solid #d4c8b8;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px; /* évite le zoom automatique sur iPhone */
+  color: #3b2d28;
+}
+
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.date-fields { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 10px; }
+
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+.mode-switch button,
+.suggestion-close,
+.picker-selected button {
+  min-height: 40px;
+  min-width: 40px;
+  border: 1px solid #dcd3c5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #3b2d28;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mode-switch button[aria-pressed="true"] { background: #7a2035; border-color: #7a2035; color: #ffffff; }
+
+.person-picker { display: flex; flex-direction: column; gap: 4px; }
+
+.picker-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  background: #ffffff;
+  border: 1px solid #7a2035;
+  border-radius: 8px;
+}
+
+.picker-results { list-style: none; background: #ffffff; border: 1px solid #d4c8b8; border-radius: 8px; }
+
+.picker-results button {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid #f1ebd8;
+  font: inherit;
+  color: #3b2d28;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker-empty { padding: 10px 12px; color: #8c7a6b; }
+
+.suggestion-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  text-decoration: none;
+  border: none;
+  border-radius: 10px;
+  background: #7a2035;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.suggestion-submit:disabled { opacity: 0.6; cursor: wait; }
+.suggestion-link { background: none; border: none; color: #7a2035; text-decoration: underline; cursor: pointer; }
+.suggestion-error { color: #a0142e; font-weight: 600; }
+
+@media (max-width: 600px) {
+  .suggestion-overlay { padding: 0; align-items: stretch; }
+  .suggestion-modal { max-width: none; border-radius: 0; padding-top: env(safe-area-inset-top); }
+}
+
+@media (max-width: 380px) {
+  .field-row { grid-template-columns: 1fr; }
+}
+
+/* --- Boutons d'ouverture du formulaire --- */
+.suggest-btn {
+  flex-shrink: 0;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 14px;
+  border: 1px solid #7a2035;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #7a2035;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sub-controls .suggest-btn { margin-left: auto; }
+.sub-controls .badge + .suggest-btn { margin-left: 0; }
+.detail-panel-inner .suggest-btn { padding: 8px 14px; }
+
+@media (max-width: 1000px) {
+  .sub-controls .suggest-text { display: none; }
+  .sub-controls .suggest-btn { padding: 0; }
+}

@@ -8,6 +8,7 @@ import {
   FALLBACK_SILHOUETTE,
 } from '../utils/helper';
 import '../styles/GenealogyPage.css';
+import SuggestionForm from '../components/SuggestionForm';
 
 interface Props {
   persons: Person[];
@@ -67,6 +68,8 @@ export default function GenealogyPage({ persons }: Props) {
   const [history, setHistory] = useState<Person[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState('');
+  // null : formulaire fermé ; '' : ouvert sans personne ; sinon l'ID présélectionné
+  const [suggestionFor, setSuggestionFor] = useState<string | null>(null);
 
   const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, scale: 0.8 });
   const [animate, setAnimate] = useState(false);
@@ -649,6 +652,14 @@ export default function GenealogyPage({ persons }: Props) {
           </select>
         )}
         <span className="badge">{persons.length} personnes</span>
+        <button
+          className="suggest-btn"
+          onClick={() => setSuggestionFor(selectedPerson?.id ?? '')}
+          aria-label="Information incorrecte ou recommandation"
+          title="Information incorrecte ou recommandation"
+        >
+          ✏️<span className="suggest-text"> Information incorrecte ou recommandation</span>
+        </button>
       </div>
 
       <div className="genealogy-content">
@@ -720,11 +731,19 @@ export default function GenealogyPage({ persons }: Props) {
                   {selectedPerson.dateNaissance && (<div className="detail-row"><span className="label">Naissance</span><span className="value">{selectedPerson.jourMoisNaissance ? `${selectedPerson.jourMoisNaissance}/` : ''}{selectedPerson.dateNaissance}</span></div>)}
                   {selectedPerson.dateDeces && (<div className="detail-row"><span className="label">Décès</span><span className="value">{selectedPerson.jourMoisDeces ? `${selectedPerson.jourMoisDeces}/` : ''}{selectedPerson.dateDeces}</span></div>)}
                 </div>
+
+                <button className="suggest-btn" onClick={() => setSuggestionFor(selectedPerson.id)}>
+                  ✏️ Information incorrecte ou recommandation
+                </button>
               </div>
             </>
           )}
         </aside>
       </div>
+
+      {suggestionFor !== null && (
+        <SuggestionForm persons={persons} initialId={suggestionFor} onClose={() => setSuggestionFor(null)} />
+      )}
     </div>
   );
 }
