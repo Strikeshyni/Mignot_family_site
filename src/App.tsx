@@ -108,6 +108,27 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {!isUnlocked && (
+        <div className="guest-access-banner">
+          <span>Vous consultez la généalogie en mode anonymisé. Saisissez le code familial pour accéder aux données complètes et aux quiz.</span>
+          <form onSubmit={submitCode}>
+            <input
+              aria-label="Code d’accès familial"
+              type="password"
+              inputMode="numeric"
+              maxLength={12}
+              autoComplete="one-time-code"
+              placeholder="Code familial"
+              value={code}
+              onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 12))}
+            />
+            <button type="submit" disabled={unlocking || code.length < 4}>
+              {unlocking ? 'Vérification…' : 'Déverrouiller'}
+            </button>
+          </form>
+          {codeError && <small role="alert">{codeError}</small>}
+        </div>
+      )}
       <nav className="top-nav">
         <div className="brand">
           <span className="brand-full">🌳 Généalogie Famille Louis Léon &amp; Marie-Josephe Mignot</span>
