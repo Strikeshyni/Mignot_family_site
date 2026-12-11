@@ -394,9 +394,19 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       const familyGap = 18;
       const totalArcWidth = familyGroups.reduce((sum, group) => sum + group.width, 0)
         + familyGap * familyGroups.length;
+      // On réserve une marge supplémentaire sur toute la circonférence :
+      // les portraits ont un diamètre réel, ils ne sont pas des points posés
+      // sur une ligne. Le facteur évite qu'ils se touchent lorsque l'anneau
+      // contient beaucoup de personnes ou plusieurs grandes fratries.
+      const requiredCircumference = totalArcWidth * 1.15;
+      const radiusForGeneration = requiredCircumference / (2 * Math.PI);
       const radius = level === 0 && members.length === 1
         ? 0
-        : Math.max(120, previousRingRadius + NODE_DIAMETER + 18, totalArcWidth / (2 * Math.PI));
+        : Math.max(
+            120,
+            previousRingRadius + NODE_DIAMETER + 24,
+            radiusForGeneration,
+          );
       previousRingRadius = radius;
 
       // Répartition régulière des familles sur l'anneau, proportionnelle à leur
