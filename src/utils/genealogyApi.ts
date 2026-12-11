@@ -3,7 +3,7 @@ import type { Person } from '../types/types';
 const API_URL = import.meta.env.VITE_GENEALOGY_API_URL ?? 'https://script.google.com/macros/s/AKfycbzAejPUZq9zJEL9Cs28F2eJ5Lht7-Qh7rBoC6MnNKTVGjRaMz0Qk30pSFGGuBbxwc7Rmw/exec';
 const TOKEN_KEY = 'mignot_family_session_v1';
 type ApiPerson = Partial<Person> & { id: string; prenom: string };
-type ApiResponse = { success?: boolean; token?: string; expiresAt?: number; persons?: ApiPerson[]; message?: string };
+type ApiResponse = { success?: boolean; token?: string; expiresAt?: number; persons?: ApiPerson[]; access?: string; message?: string };
 
 function readSession(): { token: string; expiresAt: number } | null {
   try {
@@ -27,10 +27,8 @@ export async function unlockFamily(code: string): Promise<void> {
 }
 export async function loadGenealogy(): Promise<{ persons: Person[]; unlocked: boolean }> {
   const session = readSession();
-  const response = await fetch(`${API_URL}?action=tree${session ? `&token=${encodeURIComponent(session.token)}` : ''}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-  if (!response.ok) throw new Error(`Impossible de charger l’arbre (${response.status}).`);
-  const data = await response.json() as ApiResponse;
-  if (!data.success || !Array.isArray(data.persons)) throw new Error(data.message || 'Réponse de l’arbre invalide.');
+  const data = await request({ action: 'tree', token: session?.token });
+  if (!Array.isArray(data.persons)) throw new Error(data.message || 'Réponse de l’arbre invalide.');
   return { unlocked: data.access === 'family', persons: data.persons.map(p => ({
     id: p.id, prenom: p.prenom || '', nomNaissance: p.nomNaissance || '', autresPrenoms: p.autresPrenoms || '',
     dateNaissance: p.dateNaissance || '', jourMoisNaissance: p.jourMoisNaissance || '', dateDeces: p.dateDeces || '',
