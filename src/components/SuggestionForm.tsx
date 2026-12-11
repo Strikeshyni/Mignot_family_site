@@ -181,11 +181,11 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
     else if (!photoOnlyUpdate) problem = dateError(form.naissance, 'Naissance') || dateError(form.deces, 'Décès');
     const { naissance: n, deces: d } = form;
     const stamp = (x: DateParts) => `${x.annee}${(x.mois || '00').padStart(2, '0')}${(x.jour || '00').padStart(2, '0')}`;
-    if (!problem && n.annee && d.annee && (d.annee < n.annee || (d.annee === n.annee && n.mois && d.mois && stamp(d) < stamp(n)))) {
+    if (!photoOnlyUpdate && !problem && n.annee && d.annee && (d.annee < n.annee || (d.annee === n.annee && n.mois && d.mois && stamp(d) < stamp(n)))) {
       problem = 'Le décès ne peut pas précéder la naissance.';
     }
-    if (!problem && record.pere && record.pere === record.mere) problem = 'Le père et la mère doivent être différents.';
-    if (!problem && record.conjoint && (record.conjoint === record.pere || record.conjoint === record.mere)) {
+    if (!photoOnlyUpdate && !problem && record.pere && record.pere === record.mere) problem = 'Le père et la mère doivent être différents.';
+    if (!photoOnlyUpdate && !problem && record.conjoint && (record.conjoint === record.pere || record.conjoint === record.mere)) {
       problem = 'Le conjoint ne peut pas être un des parents.';
     }
     if (!problem && before && !message.trim() && !photoFile && JSON.stringify(before) === JSON.stringify(record)) {
