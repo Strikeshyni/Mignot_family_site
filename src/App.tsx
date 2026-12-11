@@ -144,7 +144,7 @@ export default function App() {
         {isUnlocked && (
           <div className="nav-tabs">
             <button className={`nav-tab ${page === 'genealogie' ? 'active' : ''}`} onClick={() => setPage('genealogie')}>Généalogie</button>
-            <button className={`nav-tab ${page === 'jeux' ? 'active' : ''}`} onClick={() => setPage('jeux')}>Mini-jeux</button>
+            <button className={`nav-tab ${page === 'jeux' ? 'active' : ''}`} onClick={() => setPage('jeux')}>🎮 Mini-jeux</button>
           </div>
         )}
       </nav>

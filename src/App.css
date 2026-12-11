@@ -69,7 +69,6 @@ body {
 }
 
 .nav-tab:not(.active)::after {
-  content: " →";
   font-weight: 800;
 }
 
