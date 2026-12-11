@@ -84,6 +84,8 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef({ cx: 0, cy: 0, dist: 0, start: transform, moved: false, tapId: '' });
 
+  useEffect(() => { requestedPhotoIds.current.clear(); }, [isUnlocked]);
+
   useEffect(() => {
     const refresh = () => setPhotoVersion(v => v + 1);
     window.addEventListener('family-photos-updated', refresh);
