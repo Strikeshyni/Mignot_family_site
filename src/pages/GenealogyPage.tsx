@@ -14,14 +14,14 @@ interface Props {
 }
 
 const FOCUS_DIMMED_OPACITY = 0.4;
-const CARD_WIDTH = 190;
-const CARD_HEIGHT = 72;
-const PHOTO_DIAMETER = 42;
-const SPOUSE_GAP = 240; 
-const UNIT_GAP = 60;
-const LEVEL_HEIGHT = 180;
-const TEXT_X = PHOTO_DIAMETER / 2 + 10;
-const TEXT_WIDTH = CARD_WIDTH - TEXT_X - 8;
+const CARD_WIDTH = 140;
+const CARD_HEIGHT = 94;
+const PHOTO_DIAMETER = 46;
+const PHOTO_RADIUS = PHOTO_DIAMETER / 2; // la photo dépasse d'autant au-dessus de la bulle
+const SPOUSE_GAP = 36; // espace entre les deux bulles d'un couple
+const UNIT_GAP = 36; // espace entre deux familles voisines
+const LEVEL_HEIGHT = 168;
+const TEXT_WIDTH = CARD_WIDTH - 14;
 const MIN_SCALE = 0.015;
 const MAX_SCALE = 3;
 const MOBILE_BREAKPOINT = 800; // même valeur que dans GenealogyPage.css
@@ -45,6 +45,20 @@ function truncate(text: string, font: string): string {
   let t = text;
   while (t.length > 1 && measureCtx.measureText(`${t}…`).width > TEXT_WIDTH) t = t.slice(0, -1);
   return `${t.trimEnd()}…`;
+}
+
+// Répartit le nom sur une ou deux lignes ; "née …" passe de préférence à la ligne
+function wrapName(name: string, font: string): string[] {
+  const fits = (t: string) => truncate(t, font) === t;
+  if (fits(name)) return [name];
+  const nee = name.indexOf(' née ');
+  if (nee > 0) return [truncate(name.slice(0, nee), font), truncate(name.slice(nee + 1), font)];
+  const words = name.split(' ');
+  let i = 1;
+  while (i < words.length - 1 && fits(words.slice(0, i + 1).join(' '))) i++;
+  return [words.slice(0, i).join(' '), words.slice(i).join(' ')]
+    .filter(Boolean)
+    .map(line => truncate(line, font));
 }
 
 export default function GenealogyPage({ persons }: Props) {
@@ -185,7 +199,7 @@ export default function GenealogyPage({ persons }: Props) {
     const calculateWidth = (u: any) => {
       if (u.widthCalculated) return u.width;
       u.widthCalculated = true;
-      u.ownWidth = u.members.length === 2 ? SPOUSE_GAP + CARD_WIDTH + (PHOTO_DIAMETER / 2) : CARD_WIDTH;
+      u.ownWidth = u.members.length === 2 ? CARD_WIDTH * 2 + SPOUSE_GAP : CARD_WIDTH;
       let childrenTotalWidth = 0;
       u.children.forEach((c: any, idx: number) => {
         childrenTotalWidth += calculateWidth(c);
@@ -220,8 +234,8 @@ export default function GenealogyPage({ persons }: Props) {
     units.forEach(u => {
       if (u.members.length === 2) {
         const [m1, m2] = u.members;
-        memberX.set(m1.id, u.x - SPOUSE_GAP / 2 - CARD_WIDTH / 2);
-        memberX.set(m2.id, u.x + SPOUSE_GAP / 2 - CARD_WIDTH / 2 + (PHOTO_DIAMETER / 2));
+        memberX.set(m1.id, u.x - SPOUSE_GAP / 2 - CARD_WIDTH);
+        memberX.set(m2.id, u.x + SPOUSE_GAP / 2);
         levelMap.set(m1.id, u.level);
         levelMap.set(m2.id, u.level);
         
@@ -261,9 +275,9 @@ export default function GenealogyPage({ persons }: Props) {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     layout.memberX.forEach((x, id) => {
       const y = (layout.levelMap.get(id) ?? 0) * LEVEL_HEIGHT;
-      minX = Math.min(minX, x - PHOTO_DIAMETER / 2);
+      minX = Math.min(minX, x);
       maxX = Math.max(maxX, x + CARD_WIDTH);
-      minY = Math.min(minY, y);
+      minY = Math.min(minY, y - PHOTO_RADIUS);
       maxY = Math.max(maxY, y + CARD_HEIGHT);
     });
     return { minX, maxX, minY, maxY };
@@ -298,7 +312,7 @@ export default function GenealogyPage({ persons }: Props) {
     const scale = Math.max(0.8, Math.min(transformRef.current.scale, 1.3));
     moveTo({
       x: width / 2 - scale * (x + CARD_WIDTH / 2),
-      y: height / 2 - scale * (y + CARD_HEIGHT / 2),
+      y: height / 2 - scale * (y + (CARD_HEIGHT - PHOTO_RADIUS) / 2),
       scale,
     }, smooth);
   }, [layout, moveTo]);
@@ -465,7 +479,7 @@ export default function GenealogyPage({ persons }: Props) {
         const leftX = Math.min(p1X, p2X);
         const rightX = Math.max(p1X, p2X);
         const minX = leftX + CARD_WIDTH;
-        const maxX = rightX - PHOTO_DIAMETER / 2;
+        const maxX = rightX;
         const unionY = p1Lvl * LEVEL_HEIGHT + CARD_HEIGHT / 2;
         const unionX = (minX + maxX) / 2;
 
@@ -494,7 +508,7 @@ export default function GenealogyPage({ persons }: Props) {
         const leftX = Math.min(p1X, p2X);
         const rightX = Math.max(p1X, p2X);
         unionY = p1Lvl * LEVEL_HEIGHT + CARD_HEIGHT / 2;
-        unionX = (leftX + CARD_WIDTH + rightX - PHOTO_DIAMETER / 2) / 2;
+        unionX = (leftX + CARD_WIDTH + rightX) / 2;
       } else {
         const p1X = layout.memberX.get(parents[0]);
         const p1Lvl = layout.levelMap.get(parents[0]) || 0;
@@ -503,19 +517,20 @@ export default function GenealogyPage({ persons }: Props) {
         unionY = p1Lvl * LEVEL_HEIGHT + CARD_HEIGHT;
       }
 
-      const busY = unionY + (LEVEL_HEIGHT - CARD_HEIGHT) * 0.6;
+      // Le trait horizontal passe entre le bas des bulles parentes et le haut des photos des enfants
+      const parentTop = (layout.levelMap.get(parents[0]) || 0) * LEVEL_HEIGHT;
+      const busY = parentTop + (CARD_HEIGHT + LEVEL_HEIGHT - PHOTO_RADIUS) / 2;
       const childCoords = childrenIds.map(id => (layout.memberX.get(id) ?? 0) + CARD_WIDTH / 2);
       const minChildX = Math.min(...childCoords);
       const maxChildX = Math.max(...childCoords);
 
       let d = `M ${unionX} ${unionY} V ${busY} `;
-      if (childrenIds.length > 1) {
-        d += `M ${minChildX} ${busY} H ${maxChildX} `;
-      }
+      // Toujours relié au point d'union, même avec un enfant unique décalé
+      d += `M ${Math.min(unionX, minChildX)} ${busY} H ${Math.max(unionX, maxChildX)} `;
       childrenIds.forEach(id => {
         const cx = (layout.memberX.get(id) ?? 0) + CARD_WIDTH / 2;
         const cy = (layout.levelMap.get(id) ?? 0) * LEVEL_HEIGHT;
-        d += `M ${cx} ${busY} V ${cy - 5} `;
+        d += `M ${cx} ${busY} V ${cy - PHOTO_RADIUS} `;
       });
 
       paths.push(<path key={`rake-${unionKey}`} d={d} className="tree-link" />);
@@ -530,9 +545,14 @@ export default function GenealogyPage({ persons }: Props) {
     const isFemale = p.sexe?.toUpperCase() === 'F';
     const isSelected = selectedPerson?.id === p.id;
     const { displayDate, ageText } = getFormattedDateAndAge(p);
-    let sub = displayDate || '';
-    if (ageText) sub += sub ? ` (${ageText})` : ageText;
     const name = getDisplayName(p);
+    const lines = [
+      ...wrapName(name, `600 13px ${FONT}`).map(text => ({ text, className: 'tree-name', height: 16 })),
+      ...[displayDate, ageText].filter(Boolean).map(text => ({ text: truncate(text, `11px ${FONT}`), className: 'tree-sub', height: 14 })),
+    ];
+    // Bloc de texte centré dans l'espace libre sous la photo
+    let lineY = (CARD_HEIGHT + PHOTO_RADIUS - lines.reduce((sum, l) => sum + l.height, 0)) / 2;
+    const stroke = isFemale ? '#d98293' : '#7b9cb8';
 
     return (
       <g
@@ -546,15 +566,18 @@ export default function GenealogyPage({ persons }: Props) {
         aria-label={name}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(p); } }}
       >
-        <title>{sub ? `${name} · ${sub}` : name}</title>
-        <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx={10} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : (isFemale ? '#d98293' : '#7b9cb8')} strokeWidth={isSelected ? 3.5 : 1.5} />
-        <clipPath id={`clip-${p.id}`}><circle cx={0} cy={CARD_HEIGHT / 2} r={PHOTO_DIAMETER / 2} /></clipPath>
-        <rect x={-PHOTO_DIAMETER/2} y={CARD_HEIGHT/2 - PHOTO_DIAMETER/2} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} fill="#e5dacb" clipPath={`url(#clip-${p.id})`} />
-        <image href={getPhotoUrl(p.id)} x={-PHOTO_DIAMETER/2} y={CARD_HEIGHT/2 - PHOTO_DIAMETER/2} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
-        <circle cx={0} cy={CARD_HEIGHT / 2} r={PHOTO_DIAMETER / 2} fill="none" stroke="#ffffff" strokeWidth={2} />
+        <title>{[name, displayDate, ageText].filter(Boolean).join(' · ')}</title>
+        <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx={12} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 3.5 : 1.5} />
+        <clipPath id={`clip-${p.id}`}><circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} /></clipPath>
+        <circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} fill="#e5dacb" />
+        <image href={getPhotoUrl(p.id)} x={CARD_WIDTH / 2 - PHOTO_RADIUS} y={-PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
+        <circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} fill="none" stroke={isSelected ? '#7a2035' : stroke} strokeWidth={2} />
         {/* Texte SVG : foreignObject est mal placé sur certains navigateurs (Safari iPhone) */}
-        <text x={TEXT_X} y={sub ? 31 : 41} className="tree-name">{truncate(name, `600 13px ${FONT}`)}</text>
-        {sub && <text x={TEXT_X} y={50} className="tree-sub">{truncate(sub, `11px ${FONT}`)}</text>}
+        {lines.map((line, i) => {
+          const baseline = lineY + line.height * 0.75;
+          lineY += line.height;
+          return <text key={i} x={CARD_WIDTH / 2} y={baseline} textAnchor="middle" className={line.className}>{line.text}</text>;
+        })}
       </g>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
