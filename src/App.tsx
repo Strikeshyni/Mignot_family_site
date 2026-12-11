@@ -3,6 +3,7 @@ import './App.css';
 import { parseCSV } from './utils/helper';
 import GenealogyPage from './pages/GenealogyPage';
 import GamesPage from './pages/GamesPage';
+import AccessGate from './components/AccessGate';
 
 type Page = 'genealogie' | 'jeux';
 
@@ -37,38 +38,40 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
-      <nav className="top-nav">
-        <div className="brand">
-          <span className="brand-full">🌳 Généalogie Famille Louis Léon &amp; Marie-Josephe Mignot</span>
-          <span className="brand-short">🌳 Famille Mignot</span>
-        </div>
-        <div className="nav-tabs">
-          <button
-            className={`nav-tab ${page === 'genealogie' ? 'active' : ''}`}
-            onClick={() => setPage('genealogie')}
-          >
-            Généalogie
-          </button>
-          <button
-            className={`nav-tab ${page === 'jeux' ? 'active' : ''}`}
-            onClick={() => { setPage('jeux'); setGamesOpened(true); }}
-          >
-            Mini-jeux
-          </button>
-        </div>
-      </nav>
-
-      <div className="page-body">
-        <div className="page" hidden={page !== 'genealogie'}>
-          <GenealogyPage persons={persons} />
-        </div>
-        {gamesOpened && (
-          <div className="page" hidden={page !== 'jeux'}>
-            <GamesPage persons={persons} />
+    <AccessGate>
+      <div className="app-shell">
+        <nav className="top-nav">
+          <div className="brand">
+            <span className="brand-full">🌳 Généalogie Famille Louis Léon &amp; Marie-Josephe Mignot</span>
+            <span className="brand-short">🌳 Famille Mignot</span>
           </div>
-        )}
+          <div className="nav-tabs">
+            <button
+              className={`nav-tab ${page === 'genealogie' ? 'active' : ''}`}
+              onClick={() => setPage('genealogie')}
+            >
+              Généalogie
+            </button>
+            <button
+              className={`nav-tab ${page === 'jeux' ? 'active' : ''}`}
+              onClick={() => { setPage('jeux'); setGamesOpened(true); }}
+            >
+              Mini-jeux
+            </button>
+          </div>
+        </nav>
+
+        <div className="page-body">
+          <div className="page" hidden={page !== 'genealogie'}>
+            <GenealogyPage persons={persons} />
+          </div>
+          {gamesOpened && (
+            <div className="page" hidden={page !== 'jeux'}>
+              <GamesPage persons={persons} />
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </AccessGate>
   );
 }
