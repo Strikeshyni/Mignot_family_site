@@ -39,7 +39,20 @@ export async function loadGenealogy(): Promise<{ persons: Person[]; unlocked: bo
   })) };
 }
 export function getFamilyToken(): string | null { return readSession()?.token ?? null; }
-export function clearFamilySession(): void { sessionStorage.removeItem(TOKEN_KEY); }
+export function clearFamilySession(): void { sessionStorage.removeItem(TOKEN_KEY); void clearFamilyPhotoCache(); }
+
+export async function clearFamilyPhotoCache(): Promise<void> {
+  photoMemory.clear();
+  photoManifest = {};
+  const db = await openPhotoDb();
+  if (!db) return;
+  await new Promise<void>(resolve => {
+    const tx = db.transaction(PHOTO_STORE, 'readwrite');
+    tx.objectStore(PHOTO_STORE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  });
+}
 
 let photoManifest: Record<string, number> = {};
 const photoMemory = new Map<string, { updatedAt: number; dataUrl: string }>();
