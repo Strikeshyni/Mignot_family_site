@@ -5,26 +5,6 @@
     "rooms": {
       ".read": true,
       ".write": true
-    },
-    "publicTree": {
-      ".read": true,
-      ".write": false
-    },
-    "privateTree": {
-      ".read": "auth != null && auth.token.familyReader === true",
-      ".write": false
-    },
-    "suggestions": {
-      ".read": "auth != null && auth.token.admin === true",
-      ".write": false
-    },
-    "audit": {
-      ".read": "auth != null && auth.token.admin === true",
-      ".write": false
-    },
-    "backups": {
-      ".read": "auth != null && auth.token.admin === true",
-      ".write": false
     }
   }
 }
