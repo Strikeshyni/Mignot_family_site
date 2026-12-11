@@ -21,6 +21,7 @@ export interface Suggestion {
   message: string;
   personne: CsvRecord;
   avant: CsvRecord | null;
+  photoData?: string;
 }
 
 export const toCsvRecord = (p: Person): CsvRecord => ({
