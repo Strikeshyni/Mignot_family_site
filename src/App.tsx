@@ -25,7 +25,7 @@ export default function App() {
   }, [refreshTree]);
   const submitCode = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!/^\d{4}$/.test(code)) { setCodeError('Saisis le code à 4 chiffres.'); return; }
+    if (!/^\d{4,12}$/.test(code)) { setCodeError('Saisis le code familial (4 à 12 chiffres).'); return; }
     setUnlocking(true); setCodeError('');
     try { await unlockFamily(code); await refreshTree(); setCode(''); }
     catch (error) { setCodeError(error instanceof Error ? error.message : 'Code incorrect ou service indisponible.'); clearFamilySession(); }
@@ -37,9 +37,9 @@ export default function App() {
     {!isUnlocked && <div className="guest-access-banner">
       <span>Pour accéder aux données et à toutes les fonctionnalités, saisis le code d’accès familial.</span>
       <form onSubmit={submitCode}>
-        <input aria-label="Code d’accès familial" type="password" inputMode="numeric" maxLength={4} autoComplete="one-time-code" placeholder="Code à 4 chiffres" value={code}
+        <input aria-label="Code d’accès familial" type="password" inputMode="numeric" maxLength={12} autoComplete="one-time-code" placeholder="Code familial" value={code}
           onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} />
-        <button type="submit" disabled={unlocking || code.length !== 4}>{unlocking ? 'Vérification…' : 'Déverrouiller'}</button>
+        <button type="submit" disabled={unlocking || code.length < 4}>{unlocking ? 'Vérification…' : 'Déverrouiller'}</button>
       </form>
       {codeError && <small role="alert">{codeError}</small>}
     </div>}
