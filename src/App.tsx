@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import './App.css';
 import GenealogyPage from './pages/GenealogyPage';
 import GamesPage from './pages/GamesPage';
-import { clearFamilySession, prepareFamilyPhotoManifest, loadGenealogy, unlockFamily } from './utils/genealogyApi';
-import { clearFamilyPhotos, setFamilyPhotos } from './utils/helper';
+import { clearFamilySession, clearFamilyPhotoCache, prepareFamilyPhotoManifest, loadGenealogy, unlockFamily } from './utils/genealogyApi';
+import { clearFamilyPhotos } from './utils/helper';
 import type { Person } from './types/types';
 
 type Page = 'genealogie' | 'jeux';
