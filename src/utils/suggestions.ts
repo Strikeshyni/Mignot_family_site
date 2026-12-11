@@ -1,3 +1,4 @@
+import { getFamilyToken } from './genealogyApi';
 import type { Person } from '../types/types';
 import { getFormattedName } from './helper';
 
@@ -105,7 +106,7 @@ async function post(url: string, contentType: string, payload: unknown) {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': contentType, Accept: 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...((payload && typeof payload === 'object') ? payload as Record<string, unknown> : {}), token: getFamilyToken() }),
       signal: controller.signal,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
