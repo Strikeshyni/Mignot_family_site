@@ -1,8 +1,7 @@
-import { getFamilyToken } from './genealogyApi';
+import { getFamilyToken, GENEALOGY_API_URL } from './genealogyApi';
 import type { Person } from '../types/types';
 import { getFormattedName } from './helper';
 
-const SHEET_SCRIPT_URL: string = 'https://script.google.com/macros/s/AKfycbzAejPUZq9zJEL9Cs28F2eJ5Lht7-Qh7rBoC6MnNKTVGjRaMz0Qk30pSFGGuBbxwc7Rmw/exec';
 const EMAIL = 'abelpong@gmail.com';
 
 // Mêmes colonnes, dans le même ordre, que le CSV
@@ -122,10 +121,10 @@ async function post(url: string, contentType: string, payload: unknown) {
 export async function sendSuggestion(s: Suggestion, persons: Person[]): Promise<'sheet' | 'mail'> {
   const mail = describeSuggestion(s, persons);
 
-  if (SHEET_SCRIPT_URL) {
+  if (GENEALOGY_API_URL) {
     try {
       // text/plain évite la pré-requête CORS, qu'Apps Script ne gère pas
-      const data = await post(SHEET_SCRIPT_URL, 'text/plain;charset=utf-8', { ...s, ...mail });
+      const data = await post(GENEALOGY_API_URL, 'text/plain;charset=utf-8', { ...s, ...mail });
       return data.applied ? 'sheet' : 'mail';
     } catch (err) {
       console.error('Google Sheet injoignable, envoi par mail :', err);
