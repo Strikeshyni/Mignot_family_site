@@ -447,8 +447,22 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         const angleY = parentPoints.reduce((sum, point) =>
           sum + point.y / (Math.hypot(point.x, point.y) || 1), 0);
         const targetAngle = parentPoints.length ? Math.atan2(angleY, angleX) : Number.NaN;
-        return { key, siblings, blocks, widths, width, targetAngle };
-      });
+
+        // Pour le premier anneau, les enfants des ancêtres ne doivent pas
+        // former un seul paquet au même endroit : chaque fratrie/couple devient
+        // un groupe indépendant réparti sur tout le cercle.
+        if (depth === 1) {
+          return blocks.map((block, index) => ({
+            key: `${key}::first-child::${block[0].id}`,
+            siblings: block,
+            blocks: [block],
+            widths: [widths[index]],
+            width: widths[index],
+            targetAngle: Number.NaN,
+          }));
+        }
+        return [{ key, siblings, blocks, widths, width, targetAngle }];
+      }).flat();
 
       familyGroups.sort((a, b) => {
         if (Number.isFinite(a.targetAngle) && Number.isFinite(b.targetAngle)) {
