@@ -537,9 +537,15 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
     return positions;
   }, [persons]); 
 
+  // Reprend les coordonnées de l'ancien arbre familial : unités de famille
+  // côte à côte, générations espacées de 168 px. Le point est le centre
+  // de la carte carrée (140 × 140).
   const treePositions = useMemo(() => {
     const positions = new Map<string, { x: number; y: number; level: number }>();
-    layout.memberX.forEach((x, id) => { const level = layout.levelMap.get(id) ?? 0; positions.set(id, { x, y: level * 230, level }); });
+    layout.memberX.forEach((x, id) => {
+      const level = layout.levelMap.get(id) ?? 0;
+      positions.set(id, { x: x + CARD_WIDTH / 2, y: level * 168 + 70, level });
+    });
     return positions;
   }, [layout]);
   const activeLayout = viewMode === 'circular' ? radialLayout : treePositions;
@@ -553,14 +559,16 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const bounds = useMemo(() => {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     activeLayout.forEach(({ x, y }) => {
-      minX = Math.min(minX, x - NODE_RADIUS);
-      maxX = Math.max(maxX, x + NODE_RADIUS);
-      minY = Math.min(minY, y - NODE_RADIUS);
-      maxY = Math.max(maxY, y + NODE_RADIUS);
+      const halfWidth = viewMode === 'tree' ? CARD_WIDTH / 2 : NODE_RADIUS;
+      const halfHeight = viewMode === 'tree' ? 70 : NODE_RADIUS;
+      minX = Math.min(minX, x - halfWidth);
+      maxX = Math.max(maxX, x + halfWidth);
+      minY = Math.min(minY, y - halfHeight);
+      maxY = Math.max(maxY, y + halfHeight);
     });
     if (!activeLayout.size) return { minX: 0, maxX: 1, minY: 0, maxY: 1 };
     return { minX, maxX, minY, maxY };
-  }, [activeLayout]);
+  }, [activeLayout, viewMode]);
 
   const fitAll = useCallback((smooth = true) => {
     const el = containerRef.current;
@@ -751,19 +759,46 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const links = useMemo(() => {
     const paths: React.ReactNode[] = [];
     if (viewMode === 'tree') {
-      persons.forEach(child => {
-        const parents = [child.mere, child.pere].filter((id): id is string => Boolean(id && personMap.has(id))).map(id => activeLayout.get(id)).filter((point): point is { x: number; y: number; level: number } => Boolean(point));
-        const childPoint = activeLayout.get(child.id);
-        if (!parents.length || !childPoint) return;
-        const parentX = parents.reduce((sum, point) => sum + point.x, 0) / parents.length;
-        // Avec deux parents, la descente démarre au milieu du trait d'union,
-        // et non sous les cartes des conjoints. Pour un parent seul, elle
-        // démarre au bas de sa carte.
-        const coupleLineY = parents.reduce((sum, point) => sum + point.y, 0) / parents.length;
-        const linkStartY = parents.length > 1 ? coupleLineY : coupleLineY + 70;
-        const childTop = childPoint.y - 70;
-        const jointY = linkStartY + Math.max(12, (childTop - linkStartY) / 2);
-        paths.push(<path key={'tree-link-' + child.id} d={'M ' + parentX + ' ' + linkStartY + ' V ' + jointY + ' H ' + childPoint.x + ' V ' + childTop} className="tree-link" />);
+      // Ancien tracé en "râteau" : une descente depuis l'union, un bus
+      // horizontal commun à la fratrie, puis une remontée/descente vers
+      // chaque enfant. Les coordonnées sont adaptées aux cartes carrées.
+      layout.childrenByUnion.forEach((childrenIds, unionKey) => {
+        const parents = unionKey.split('::');
+        let unionX = 0;
+        let unionY = 0;
+        let parentLevel = 0;
+
+        if (parents.length === 2) {
+          const first = activeLayout.get(parents[0]);
+          const second = activeLayout.get(parents[1]);
+          if (!first || !second) return;
+          parentLevel = first.level;
+          unionX = (first.x + second.x) / 2;
+          unionY = parentLevel * 168 + 47;
+        } else {
+          const parent = activeLayout.get(parents[0]);
+          if (!parent) return;
+          parentLevel = parent.level;
+          unionX = parent.x;
+          unionY = parentLevel * 168 + 94;
+        }
+
+        const parentTop = parentLevel * 168;
+        const busY = parentTop + (94 + 168 - PHOTO_RADIUS) / 2;
+        const childPoints = childrenIds
+          .map(id => activeLayout.get(id))
+          .filter((point): point is { x: number; y: number; level: number } => Boolean(point));
+        if (!childPoints.length) return;
+        const minChildX = Math.min(...childPoints.map(point => point.x));
+        const maxChildX = Math.max(...childPoints.map(point => point.x));
+        let d = `M ${unionX} ${unionY} V ${busY} M ${Math.min(unionX, minChildX)} ${busY} H ${Math.max(unionX, maxChildX)} `;
+        childrenIds.forEach(id => {
+          const child = activeLayout.get(id);
+          if (!child) return;
+          const childTop = child.level * 168;
+          d += `M ${child.x} ${busY} V ${childTop - PHOTO_RADIUS} `;
+        });
+        paths.push(<path key={`rake-${unionKey}`} d={d} className="tree-link" />);
       });
     }
     // Cercles guides : chaque anneau matérialise une génération.
@@ -784,14 +819,18 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       const a = activeLayout.get(couple.id1);
       const b = activeLayout.get(couple.id2);
       if (!a || !b) return;
+      const unionY = viewMode === 'tree' ? a.level * 168 + 47 : a.y;
       paths.push(
         <line
           key={`couple-${couple.unionKey}`}
-          x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+          x1={a.x} y1={unionY} x2={b.x} y2={unionY}
           className="tree-union-line"
           strokeDasharray={couple.isDivorced ? '6,6' : 'none'}
         />
       );
+      if (viewMode === 'tree') {
+        paths.push(<circle key={`couple-dot-${couple.unionKey}`} cx={(a.x + b.x) / 2} cy={unionY} r={5} fill={couple.isDivorced ? '#a3827e' : '#7a2035'} />);
+      }
     });
     // En mode circulaire, conserver les liaisons directes historiques.
     // En mode arbre, les liaisons orthogonales dessinées plus haut suffisent :
@@ -841,14 +880,29 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(p); } }}
       >
         <title>{[name, ...(isUnlocked ? [displayDate, ageText] : [])].filter(Boolean).join(' · ')}</title>
-        {viewMode === 'tree' ? <rect x={-CARD_WIDTH / 2} y={-70} width={CARD_WIDTH} height={140} rx={14} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 4 : 2} /> : <circle r={NODE_RADIUS} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 4 : 2} />}
-        <clipPath id={`clip-${p.id}`}><circle cx="0" cy="-19" r={PHOTO_RADIUS} /></clipPath>
-        <circle cx="0" cy="-19" r={PHOTO_RADIUS} fill="#e5dacb" />
-        <image data-photo-id={p.id} href={getPhotoUrl(p.id)} x={-PHOTO_RADIUS} y={-19 - PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
-        <circle cx="0" cy="-19" r={PHOTO_RADIUS} fill="none" stroke={isSelected ? '#7a2035' : stroke} strokeWidth="1.5" />
-        <text x="0" y="24" textAnchor="middle" className="tree-name circular-tree-name">{shortName}</text>
-        {isUnlocked && displayDate && <text x="0" y="39" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(displayDate, `10px ${FONT}`)}</text>}
-        {isUnlocked && ageText && <text x="0" y="51" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(ageText, `10px ${FONT}`)}</text>}
+        {viewMode === 'tree' ? (
+          <>
+            <rect x={-CARD_WIDTH / 2} y={-70} width={CARD_WIDTH} height={140} rx={12} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 3.5 : 1.5} />
+            <clipPath id={`clip-${p.id}`}><circle cx="0" cy="-70" r={PHOTO_RADIUS} /></clipPath>
+            <circle cx="0" cy="-70" r={PHOTO_RADIUS} fill="#e5dacb" />
+            <image data-photo-id={p.id} href={getPhotoUrl(p.id)} x={-PHOTO_RADIUS} y={-70 - PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
+            <circle cx="0" cy="-70" r={PHOTO_RADIUS} fill="none" stroke={isSelected ? '#7a2035' : stroke} strokeWidth="1.5" />
+            <text x="0" y="-7" textAnchor="middle" className="tree-name circular-tree-name">{shortName}</text>
+            {isUnlocked && displayDate && <text x="0" y="10" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(displayDate, `10px ${FONT}`)}</text>}
+            {isUnlocked && ageText && <text x="0" y="23" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(ageText, `10px ${FONT}`)}</text>}
+          </>
+        ) : (
+          <>
+            <circle r={NODE_RADIUS} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 4 : 2} />
+            <clipPath id={`clip-${p.id}`}><circle cx="0" cy="-19" r={PHOTO_RADIUS} /></clipPath>
+            <circle cx="0" cy="-19" r={PHOTO_RADIUS} fill="#e5dacb" />
+            <image data-photo-id={p.id} href={getPhotoUrl(p.id)} x={-PHOTO_RADIUS} y={-19 - PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
+            <circle cx="0" cy="-19" r={PHOTO_RADIUS} fill="none" stroke={isSelected ? '#7a2035' : stroke} strokeWidth="1.5" />
+            <text x="0" y="24" textAnchor="middle" className="tree-name circular-tree-name">{shortName}</text>
+            {isUnlocked && displayDate && <text x="0" y="39" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(displayDate, `10px ${FONT}`)}</text>}
+            {isUnlocked && ageText && <text x="0" y="51" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(ageText, `10px ${FONT}`)}</text>}
+          </>
+        )}
       </g>
     );
   }), [persons, activeLayout, selectedPerson, closeFamily, isUnlocked, photoVersion]);
