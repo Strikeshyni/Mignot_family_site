@@ -392,21 +392,31 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       });
 
       const familyGap = 18;
+      const radialGap = NODE_DIAMETER + 24;
       const totalArcWidth = familyGroups.reduce((sum, group) => sum + group.width, 0)
         + familyGap * familyGroups.length;
-      // On réserve une marge supplémentaire sur toute la circonférence :
-      // les portraits ont un diamètre réel, ils ne sont pas des points posés
-      // sur une ligne. Le facteur évite qu'ils se touchent lorsque l'anneau
-      // contient beaucoup de personnes ou plusieurs grandes fratries.
-      const requiredCircumference = totalArcWidth * 1.15;
-      const radiusForGeneration = requiredCircumference / (2 * Math.PI);
-      const radius = level === 0 && members.length === 1
+      // La circonférence doit accueillir tous les blocs familiaux, avec une
+      // marge pour le diamètre réel des portraits.
+      const radiusForGeneration = (totalArcWidth * 1.15) / (2 * Math.PI);
+
+      // Les conjoints qui ne font pas partie de la fratrie occupent un anneau
+      // dédié entre la génération précédente et celle de leur partenaire.
+      // On dimensionne aussi cet anneau selon le nombre de conjoints afin
+      // qu'ils ne se retrouvent jamais tassés au centre.
+      const spouseCount = spouseIds.size;
+      const hasSpouseRing = spouseCount > 0;
+      const spouseRingWidth = spouseCount * (NODE_DIAMETER + familyGap) * 1.15;
+      const radiusForSpouses = spouseRingWidth / (2 * Math.PI);
+      const minimumGenerationRadius = hasSpouseRing
+        ? Math.max(
+            previousRingRadius + radialGap * 2,
+            radiusForSpouses + radialGap,
+          )
+        : previousRingRadius + radialGap;
+
+      const radius = level === 0 && members.length === 1 && !hasSpouseRing
         ? 0
-        : Math.max(
-            120,
-            previousRingRadius + NODE_DIAMETER + 24,
-            radiusForGeneration,
-          );
+        : Math.max(120, minimumGenerationRadius, radiusForGeneration);
       previousRingRadius = radius;
 
       // Répartition régulière des familles sur l'anneau, proportionnelle à leur
@@ -428,7 +438,10 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
           const spouse = block[0].conjoint ? personById.get(block[0].conjoint) : undefined;
           if (spouse && spouse.id !== block[0].id && !positions.has(spouse.id)
             && (layout.levelMap.get(spouse.id) ?? 0) === level) {
-            const innerRadius = Math.max(0, radius - NODE_DIAMETER * 1.35);
+            // Le rayon intérieur a été réservé dans le calcul de la
+            // génération : il reste donc à distance du centre et de l'anneau
+            // de la génération précédente.
+            const innerRadius = radius - radialGap;
             positions.set(spouse.id, {
               x: Math.cos(centerAngle) * innerRadius,
               y: Math.sin(centerAngle) * innerRadius,
@@ -652,7 +665,9 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       rings.get(point.level)!.push(Math.hypot(point.x, point.y));
     });
     rings.forEach((radii, level) => {
-      const radius = radii.reduce((sum, value) => sum + value, 0) / radii.length;
+      // Les conjoints sont sur un anneau intérieur : le cercle-guide doit
+      // suivre le rayon extérieur de la génération, pas la moyenne des deux.
+      const radius = Math.max(...radii);
       paths.push(<circle key={`generation-ring-${level}`} cx="0" cy="0" r={radius} className="tree-generation-ring" />);
     });
     // Traits de couple
