@@ -789,27 +789,30 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         />
       );
     });
-    // Chaque enfant est relié directement au milieu de la liaison de ses parents.
-    // Il n'y a plus de tronc commun ni de fourche intermédiaire.
-    persons.forEach(child => {
-      const parentPoints = [child.mere, child.pere]
-        .filter((id): id is string => Boolean(id && personMap.has(id)))
-        .map(id => activeLayout.get(id))
-        .filter((point): point is { x: number; y: number; level: number } => Boolean(point));
-      const childPoint = activeLayout.get(child.id);
-      if (!parentPoints.length || !childPoint) return;
+    // En mode circulaire, conserver les liaisons directes historiques.
+    // En mode arbre, les liaisons orthogonales dessinées plus haut suffisent :
+    // ne pas ajouter une seconde liaison depuis le couple vers chaque enfant.
+    if (viewMode === 'circular') {
+      persons.forEach(child => {
+        const parentPoints = [child.mere, child.pere]
+          .filter((id): id is string => Boolean(id && personMap.has(id)))
+          .map(id => activeLayout.get(id))
+          .filter((point): point is { x: number; y: number; level: number } => Boolean(point));
+        const childPoint = activeLayout.get(child.id);
+        if (!parentPoints.length || !childPoint) return;
 
-      const unionX = parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length;
-      const unionY = parentPoints.reduce((sum, point) => sum + point.y, 0) / parentPoints.length;
+        const unionX = parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length;
+        const unionY = parentPoints.reduce((sum, point) => sum + point.y, 0) / parentPoints.length;
 
-      paths.push(
-        <line
-          key={`parent-child-${child.id}`}
-          x1={unionX} y1={unionY} x2={childPoint.x} y2={childPoint.y}
-          className="tree-link"
-        />
-      );
-    });
+        paths.push(
+          <line
+            key={`parent-child-${child.id}`}
+            x1={unionX} y1={unionY} x2={childPoint.x} y2={childPoint.y}
+            className="tree-link"
+          />
+        );
+      });
+    }
     return paths;
   }, [persons, activeLayout, layout, viewMode, personMap]);
 
