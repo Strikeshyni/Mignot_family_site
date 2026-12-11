@@ -93,3 +93,24 @@ body {
   font-weight: 600;
   margin: 0;
 }
+
+.guest-access-banner {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: 10px 18px; padding: 10px 16px; background: #7a2035; color: #fff;
+  font-size: 14px; text-align: center;
+}
+.guest-access-banner form { display: flex; gap: 8px; align-items: center; }
+.guest-access-banner input {
+  width: 150px; min-height: 38px; border: 1px solid #e4d8d0; border-radius: 8px;
+  padding: 6px 10px; font: inherit; background: #fff; color: #3b2d28;
+}
+.guest-access-banner button {
+  min-height: 38px; border: 0; border-radius: 8px; padding: 6px 14px;
+  background: #fff; color: #7a2035; font-weight: 700; cursor: pointer;
+}
+.guest-access-banner button:disabled { opacity: .55; cursor: wait; }
+.guest-access-banner small { flex-basis: 100%; color: #ffe0e0; }
+@media (max-width: 600px) {
+  .guest-access-banner { padding: 9px 10px; font-size: 12px; }
+  .guest-access-banner form { width: 100%; justify-content: center; }
+}
