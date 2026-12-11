@@ -756,10 +756,14 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         const childPoint = activeLayout.get(child.id);
         if (!parents.length || !childPoint) return;
         const parentX = parents.reduce((sum, point) => sum + point.x, 0) / parents.length;
-        const parentBottom = Math.max(...parents.map(point => point.y + 70));
+        // Avec deux parents, la descente démarre au milieu du trait d'union,
+        // et non sous les cartes des conjoints. Pour un parent seul, elle
+        // démarre au bas de sa carte.
+        const coupleLineY = parents.reduce((sum, point) => sum + point.y, 0) / parents.length;
+        const linkStartY = parents.length > 1 ? coupleLineY : coupleLineY + 70;
         const childTop = childPoint.y - 70;
-        const jointY = parentBottom + Math.max(12, (childTop - parentBottom) / 2);
-        paths.push(<path key={'tree-link-' + child.id} d={'M ' + parentX + ' ' + parentBottom + ' V ' + jointY + ' H ' + childPoint.x + ' V ' + childTop} className="tree-link" />);
+        const jointY = linkStartY + Math.max(12, (childTop - linkStartY) / 2);
+        paths.push(<path key={'tree-link-' + child.id} d={'M ' + parentX + ' ' + linkStartY + ' V ' + jointY + ' H ' + childPoint.x + ' V ' + childTop} className="tree-link" />);
       });
     }
     // Cercles guides : chaque anneau matérialise une génération.
