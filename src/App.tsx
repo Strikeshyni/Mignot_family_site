@@ -45,7 +45,7 @@ export default function App() {
 
   const submitCode = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!/^\\d{4,12}$/.test(code)) {
+    if (!/^\d{4,12}$/.test(code)) {
       setCodeError('Saisis le code familial (4 à 12 chiffres).');
       return;
     }
@@ -88,7 +88,7 @@ export default function App() {
               autoComplete="one-time-code"
               placeholder="••••"
               value={code}
-              onChange={e => setCode(e.target.value.replace(/\\D/g, '').slice(0, 12))}
+              onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 12))}
             />
             <button type="submit" disabled={unlocking || code.length < 4}>
               {unlocking ? 'Vérification…' : 'Entrer'}
