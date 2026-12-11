@@ -16,6 +16,30 @@ type DateParts = { jour: string; mois: string; annee: string };
 
 const EMPTY_DATE: DateParts = { jour: '', mois: '', annee: '' };
 
+async function resizePhoto(file: File): Promise<string> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('Choisissez une image JPG, PNG ou WebP.');
+  }
+  if (file.size > 12 * 1024 * 1024) throw new Error('La photo d’origine doit faire moins de 12 Mo.');
+  const source = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Impossible de lire cette image.')); };
+    image.src = url;
+  });
+  const scale = Math.min(1, 1600 / Math.max(source.naturalWidth, source.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Impossible de préparer la photo.');
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  const output = canvas.toDataURL('image/jpeg', 0.78);
+  if (output.length > 6.5 * 1024 * 1024) throw new Error('La photo compressée reste trop volumineuse.');
+  return output;
+}
+
 // La virgule, le point-virgule, les guillemets et les retours à la ligne casseraient le CSV
 const clean = (s: string) => s.replace(/[,;"\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -94,6 +118,7 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
   const [status, setStatus] = useState<'edit' | 'sending' | 'sheet' | 'mail' | 'failed'>('edit');
   const [fallback, setFallback] = useState({ subject: '', body: '' });
   const [copied, setCopied] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
 
   const person = personMap.get(personId);
   const showFields = mode === 'ajout' || !!person;
@@ -161,8 +186,15 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
     setError(problem);
     if (problem) return;
 
+    let photoData: string | undefined;
+    if (photoFile) {
+      try { photoData = await resizePhoto(photoFile); }
+      catch (err) { setError(err instanceof Error ? err.message : 'Photo illisible.'); return; }
+    }
+
     const suggestion: Suggestion = {
       type: mode,
+      photoData,
       auteur: clean(auteur),
       message: message.trim(),
       personne: record,
@@ -255,6 +287,12 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
                     <datalist id="houses">{houses.map(h => <option key={h} value={h} />)}</datalist>
                   </label>
                 </div>
+
+                <label>Photo (facultatif)
+                  <input type="file" accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)} />
+                  <small>JPG, PNG ou WebP. La photo sera privée et réservée aux membres ayant le code familial. Une nouvelle photo remplace l’ancienne.</small>
+                </label>
 
                 <h3>Liens familiaux</h3>
                 <PersonPicker label="Père" all={persons} persons={others.filter(p => p.sexe.toUpperCase() !== 'F')} value={form.pere} onChange={(id) => set('pere', id)} />
