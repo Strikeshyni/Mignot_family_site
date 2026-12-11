@@ -28,12 +28,10 @@ function doGet(e) {
   try {
     if (!e || e.parameter.action !== 'tree') throw new Error('Action inconnue');
     const rows = readPeople();
-    const privateAccess = validSession(e.parameter.token);
     const persons = rows.map(function (p) {
-      if (privateAccess) return p;
       return { id: p.id, prenom: p.prenom, mere: p.mere, pere: p.pere, conjoint: p.conjoint };
     });
-    return reply({ success: true, persons: persons, access: privateAccess ? 'family' : 'guest' });
+    return reply({ success: true, persons: persons, access: 'guest' });
   } catch (err) {
     return reply({ success: false, message: err.message });
   }
@@ -43,6 +41,13 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
     const data = JSON.parse(e.postData.contents);
+    if (data.action === 'tree') {
+      const privateAccess = validSession(data.token);
+      const persons = readPeople().map(function (p) {
+        return privateAccess ? p : { id: p.id, prenom: p.prenom, mere: p.mere, pere: p.pere, conjoint: p.conjoint };
+      });
+      return reply({ success: true, persons: persons, access: privateAccess ? 'family' : 'guest' });
+    }
     if (data.action === 'unlock') {
       const expected = PropertiesService.getScriptProperties().getProperty('FAMILY_ACCESS_CODE');
       const code = String(data.code || '').trim();
