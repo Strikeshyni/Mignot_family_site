@@ -47,7 +47,6 @@ export interface Question {
 }
 
 const QUESTION_COUNT = 10;
-const CURRENT_YEAR = new Date().getFullYear();
 
 const MONTHS_FR: SelectOption[] = [
   { value: '1', label: 'Janvier' },
