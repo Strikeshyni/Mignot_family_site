@@ -59,9 +59,14 @@ function doPost(e) {
       return reply({ success: true, token: token, expiresAt: Date.now() + SESSION_TTL_SECONDS * 1000 });
     }
 
+    if (data.action === 'photoManifest') {
+      if (!validSession(data.token)) throw new Error('Accès réservé à la famille.');
+      return reply({ success: true, manifest: readPrivatePhotoManifest() });
+    }
     if (data.action === 'photos') {
       if (!validSession(data.token)) throw new Error('Accès réservé à la famille.');
-      return reply({ success: true, photos: readPrivatePhotos() });
+      const ids = Array.isArray(data.ids) ? data.ids.slice(0, 20) : [];
+      return reply({ success: true, photos: readPrivatePhotos(ids) });
     }
 
     if (!validSession(data.token)) throw new Error('Session expirée. Saisis à nouveau le code familial.');
@@ -222,19 +227,51 @@ function apply(data) {
 // Photos privées : aucun fichier ni lien Drive n'est exposé aux visiteurs sans session familiale.
 const PRIVATE_PHOTO_FOLDER_ID = '1RZbysn7lNvh7GbcQYvfZJ0WeALR4-pRp';
 
-function readPrivatePhotos() {
+function personIdFromPhotoName(name) {
+  const match = String(name).match(/(?:^|[^A-Z0-9])(ID-\\d+)(?=[^A-Z0-9]|$)/i);
+  return match ? match[1].toUpperCase() : '';
+}
+
+function readPrivatePhotoManifest() {
   const folder = DriveApp.getFolderById(PRIVATE_PHOTO_FOLDER_ID);
   const files = folder.getFiles();
-  const photos = {};
+  const manifest = {};
   while (files.hasNext()) {
     const file = files.next();
-    const match = file.getName().match(/-(ID-\d+)\.(jpe?g|png|webp)$/i);
-    if (!match) continue;
-    const blob = file.getBlob();
-    const mime = blob.getContentType();
-    if (!/^image\/(jpeg|png|webp)$/i.test(mime)) continue;
-    photos[match[1]] = 'data:' + mime + ';base64,' + Utilities.base64Encode(blob.getBytes());
+    if (!/\\.(jpe?g|png|webp)$/i.test(file.getName())) continue;
+    const id = personIdFromPhotoName(file.getName());
+    if (!id) continue;
+    const updatedAt = file.getLastUpdated().getTime();
+    if (!manifest[id] || updatedAt > manifest[id]) manifest[id] = updatedAt;
   }
+  return manifest;
+}
+
+function readPrivatePhotos(ids) {
+  const wanted = {};
+  (ids || []).forEach(function (id) {
+    const normalized = String(id || '').toUpperCase();
+    if (/^ID-\\d+$/.test(normalized)) wanted[normalized] = true;
+  });
+  const folder = DriveApp.getFolderById(PRIVATE_PHOTO_FOLDER_ID);
+  const files = folder.getFiles();
+  const selected = {};
+  while (files.hasNext()) {
+    const file = files.next();
+    if (!/\\.(jpe?g|png|webp)$/i.test(file.getName())) continue;
+    const id = personIdFromPhotoName(file.getName());
+    if (!wanted[id]) continue;
+    const updatedAt = file.getLastUpdated().getTime();
+    if (!selected[id] || updatedAt > selected[id].updatedAt) selected[id] = { file: file, updatedAt: updatedAt };
+  }
+  const photos = {};
+  Object.keys(selected).forEach(function (id) {
+    const blob = selected[id].file.getBlob();
+    const mime = blob.getContentType();
+    if (/^image\\/(jpeg|png|webp)$/i.test(mime)) {
+      photos[id] = 'data:' + mime + ';base64,' + Utilities.base64Encode(blob.getBytes());
+    }
+  });
   return photos;
 }
 
@@ -244,18 +281,14 @@ function savePrivatePhoto(dataUrl, prenom, nom, personId) {
   if (match[2].length > 7 * 1024 * 1024) throw new Error('Photo trop volumineuse (maximum 5 Mo).');
   const mime = match[1].toLowerCase();
   const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
-  const slug = function (value) {
-    return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
-  };
-  const filename = [slug(prenom), slug(nom), personId].filter(Boolean).join('-') + '.' + ext;
+  const normalizedId = String(personId || '').toUpperCase();
+  if (!/^ID-\\d+$/.test(normalizedId)) throw new Error('Identifiant de personne invalide pour la photo.');
+  const filename = normalizedId + '.' + ext;
   const folder = DriveApp.getFolderById(PRIVATE_PHOTO_FOLDER_ID);
-  const suffix = '-' + personId.toLowerCase();
   const oldFiles = folder.getFiles();
   while (oldFiles.hasNext()) {
     const old = oldFiles.next();
-    const oldName = old.getName().toLowerCase();
-    if (oldName.indexOf(suffix + '.') >= 0 && /\.(jpe?g|png|webp)$/i.test(oldName)) old.setTrashed(true);
+    if (personIdFromPhotoName(old.getName()) === normalizedId) old.setTrashed(true);
   }
   folder.createFile(Utilities.newBlob(Utilities.base64Decode(match[2]), mime, filename));
 }
