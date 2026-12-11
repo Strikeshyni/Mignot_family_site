@@ -16,10 +16,10 @@ export default function App() {
   const [unlocking, setUnlocking] = useState(false);
   const [page, setPage] = useState<Page>('genealogie');
   const [gamesOpened, setGamesOpened] = useState(false);
-  const refreshTree = useCallback(async () => { const data = await loadGenealogy(); setPersons(data); return data; }, []);
+  const refreshTree = useCallback(async () => { const data = await loadGenealogy(); setPersons(data.persons); setIsUnlocked(data.unlocked); return data; }, []);
   useEffect(() => {
     let active = true;
-    refreshTree().then(() => { if (active) { setIsUnlocked(Boolean(sessionStorage.getItem('mignot_family_session_v1'))); setIsLoading(false); } })
+    refreshTree().then(() => { if (active) setIsLoading(false); })
       .catch((error: unknown) => { if (active) { setLoadError(error instanceof Error ? error.message : 'Erreur de chargement.'); setIsLoading(false); } });
     return () => { active = false; };
   }, [refreshTree]);
@@ -27,7 +27,7 @@ export default function App() {
     event.preventDefault();
     if (!/^\d{4}$/.test(code)) { setCodeError('Saisis le code à 4 chiffres.'); return; }
     setUnlocking(true); setCodeError('');
-    try { await unlockFamily(code); await refreshTree(); setIsUnlocked(true); setCode(''); }
+    try { await unlockFamily(code); await refreshTree(); setCode(''); }
     catch (error) { setCodeError(error instanceof Error ? error.message : 'Code incorrect ou service indisponible.'); clearFamilySession(); }
     finally { setUnlocking(false); }
   };
