@@ -341,7 +341,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
 
     const maxDepth = Math.max(0, ...depthById.values());
     const nodeGap = NODE_DIAMETER * 2 + 52;
-    const familyGap = 32;
+    const familyGap = 72;
 
     // Un conjoint sans filiation renseignée ne doit pas être pris pour un
     // ancêtre : on le rattache à l'anneau de la génération de son partenaire.
@@ -461,7 +461,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
 
       const totalArcWidth = familyGroups.reduce((sum, group) => sum + group.width, 0)
         + familyGap * familyGroups.length;
-      const generationRadiusNeeded = (totalArcWidth * 1.18) / (2 * Math.PI);
+      const generationRadiusNeeded = (totalArcWidth * 1.35) / (2 * Math.PI);
       const spouseCount = spouseIds.size;
       const spouseRadiusNeeded = spouseCount
         ? (spouseCount * (NODE_DIAMETER + familyGap) * 1.18) / (2 * Math.PI)
@@ -481,7 +481,14 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
 
       // Répartit d'abord les familles sur le cercle des descendants, en gardant
       // chaque fratrie groupée et orientée vers la position moyenne de ses parents.
-      let angleCursor = -Math.PI / 2;
+      const firstGroupArc = familyGroups.length && totalArcWidth > 0
+        ? ((familyGroups[0].width + familyGap) / totalArcWidth) * Math.PI * 2
+        : 0;
+      // Le premier groupe est placé dans l'axe de ses parents ; les suivants
+      // suivent le même ordre circulaire, avec un espacement renforcé.
+      let angleCursor = Number.isFinite(familyGroups[0]?.targetAngle)
+        ? familyGroups[0].targetAngle - firstGroupArc / 2
+        : -Math.PI / 2;
       const partnerAngles = new Map<string, number>();
       familyGroups.forEach(group => {
         // Répartit les groupes sur 360° : l'ancienne conversion largeur/rayon
@@ -505,7 +512,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
             });
             if (person.conjoint) partnerAngles.set(person.conjoint, angle);
           });
-          consumed += blockWidth + 12;
+          consumed += blockWidth + 40;
         });
         angleCursor += groupArc;
       });
