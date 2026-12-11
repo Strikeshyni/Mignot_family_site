@@ -76,7 +76,7 @@ function doPost(e) {
 
     let photoSaved = false;
     if (data.photoData) {
-      if (!result.applied) throw new Error("La fiche doit être enregistrée dans le Google Sheet avant d'ajouter sa photo.");
+      if (!result.applied && data.type !== 'modification') throw new Error("La fiche doit être enregistrée dans le Google Sheet avant d'ajouter sa photo.");
       const photoId = result.personId || (data.personne && data.personne.id);
       if (!photoId || photoId === 'NOUVEAU') throw new Error("La photo n'a pas pu être associée à une personne.");
       savePrivatePhoto(data.photoData, data.personne.prenom, data.personne.nomNaissance, photoId);
@@ -84,7 +84,7 @@ function doPost(e) {
     }
     MailApp.sendEmail(EMAIL, String(data.subject).slice(0, 200),
       result.note + '\n\n' + String(data.body).slice(0, 5000));
-    return reply({ success: true, applied: result.applied, photoSaved: photoSaved });
+    return reply({ success: true, applied: result.applied || photoSaved, photoSaved: photoSaved });
   } catch (err) {
     return reply({ success: false, message: err.message });
   } finally {
