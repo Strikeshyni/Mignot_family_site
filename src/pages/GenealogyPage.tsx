@@ -6,12 +6,15 @@ import {
   getFormattedDateAndAge,
   getPhotoUrl,
   FALLBACK_SILHOUETTE,
+  setFamilyPhotos,
 } from '../utils/helper';
+import { hasFamilyPhoto, loadFamilyPhotos } from '../utils/genealogyApi';
 import '../styles/GenealogyPage.css';
 import SuggestionForm from '../components/SuggestionForm';
 
 interface Props {
   persons: Person[];
+  isUnlocked: boolean;
 }
 
 const FOCUS_DIMMED_OPACITY = 0.4;
@@ -62,7 +65,7 @@ function wrapName(name: string, font: string): string[] {
     .map(line => truncate(line, font));
 }
 
-export default function GenealogyPage({ persons }: Props) {
+export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
   const [history, setHistory] = useState<Person[]>([]);
@@ -70,6 +73,17 @@ export default function GenealogyPage({ persons }: Props) {
   const [search, setSearch] = useState('');
   // null : formulaire fermé ; '' : ouvert sans personne ; sinon l'ID présélectionné
   const [suggestionFor, setSuggestionFor] = useState<string | null>(null);
+  const [photoVersion, setPhotoVersion] = useState(0);
+  const requestedPhotoIds = useRef(new Set<string>());
+  const requestedEntouragePhotoIds = useRef(new Set<string>());
+  const loadedPhotoIds = useRef(new Set<string>());
+  const [photoProgress, setPhotoProgress] = useState({ loaded: 0, total: 0 });
+
+  const handlePhotoBatch = useCallback((photos: Record<string, string>) => {
+    setFamilyPhotos(photos);
+    Object.keys(photos).forEach(id => loadedPhotoIds.current.add(id));
+    setPhotoProgress(progress => ({ ...progress, loaded: loadedPhotoIds.current.size }));
+  }, []);
 
   const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, scale: 0.8 });
   const [animate, setAnimate] = useState(false);
@@ -79,12 +93,51 @@ export default function GenealogyPage({ persons }: Props) {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef({ cx: 0, cy: 0, dist: 0, start: transform, moved: false, tapId: '' });
 
+  useEffect(() => {
+    requestedPhotoIds.current.clear();
+    requestedEntouragePhotoIds.current.clear();
+    loadedPhotoIds.current.clear();
+    setPhotoProgress({ loaded: 0, total: 0 });
+  }, [isUnlocked]);
+
+  useEffect(() => {
+    const refresh = () => setPhotoVersion(v => v + 1);
+    window.addEventListener('family-photos-updated', refresh);
+    window.addEventListener('family-photo-manifest-ready', refresh);
+    return () => { window.removeEventListener('family-photos-updated', refresh); window.removeEventListener('family-photo-manifest-ready', refresh); };
+  }, []);
+
+  useEffect(() => {
+    if (!isUnlocked) return;
+    const total = persons.filter(person => hasFamilyPhoto(person.id)).length;
+    setPhotoProgress({ loaded: loadedPhotoIds.current.size, total });
+  }, [persons, isUnlocked, photoVersion]);
+
+  useEffect(() => {
+    if (!isUnlocked) {
+      requestedPhotoIds.current.clear();
+      return;
+    }
+    // Télécharge toutes les photos dans l'ordre des personnes de l'arbre,
+    // par lots successifs ; le cache IndexedDB évite de retélécharger celles inchangées.
+    const ids = persons
+      .map(person => person.id)
+      .filter(id => hasFamilyPhoto(id) && !requestedPhotoIds.current.has(id));
+    if (!ids.length) return;
+    ids.forEach(id => requestedPhotoIds.current.add(id));
+    void loadFamilyPhotos(ids, handlePhotoBatch).catch(error => {
+      ids.forEach(id => requestedPhotoIds.current.delete(id));
+      console.error('Chargement des photos familiales impossible :', error);
+    });
+  }, [persons, isUnlocked, photoVersion, handlePhotoBatch]);
+
   const personMap = useMemo(() => new Map(persons.map(p => [p.id, p])), [persons]);
   
 
   const getDisplayName = (p: Person): string => {
     if (!p) return '';
-    const isFemale = p.sexe?.toUpperCase() === 'F';
+    if (!isUnlocked) return p.prenom;
+    const isFemale = isUnlocked && p.sexe?.toUpperCase() === 'F';
     const spouse = p.conjoint ? personMap.get(p.conjoint) : undefined;
     const isDivorced = p.divorced;
 
@@ -551,7 +604,7 @@ export default function GenealogyPage({ persons }: Props) {
     const name = getDisplayName(p);
     const lines = [
       ...wrapName(name, `600 13px ${FONT}`).map(text => ({ text, className: 'tree-name', height: 16 })),
-      ...[displayDate, ageText].filter(Boolean).map(text => ({ text: truncate(text, `11px ${FONT}`), className: 'tree-sub', height: 14 })),
+      ...(isUnlocked ? [displayDate, ageText].filter(Boolean).map(text => ({ text: truncate(text, `11px ${FONT}`), className: 'tree-sub', height: 14 })) : []),
     ];
     // Bloc de texte centré dans l'espace libre sous la photo
     let lineY = (CARD_HEIGHT + PHOTO_RADIUS - lines.reduce((sum, l) => sum + l.height, 0)) / 2;
@@ -569,11 +622,11 @@ export default function GenealogyPage({ persons }: Props) {
         aria-label={name}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(p); } }}
       >
-        <title>{[name, displayDate, ageText].filter(Boolean).join(' · ')}</title>
+        <title>{[name, ...(isUnlocked ? [displayDate, ageText] : [])].filter(Boolean).join(' · ')}</title>
         <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx={12} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 3.5 : 1.5} />
         <clipPath id={`clip-${p.id}`}><circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} /></clipPath>
         <circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} fill="#e5dacb" />
-        <image href={getPhotoUrl(p.id)} x={CARD_WIDTH / 2 - PHOTO_RADIUS} y={-PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
+        <image data-photo-id={p.id} href={getPhotoUrl(p.id)} x={CARD_WIDTH / 2 - PHOTO_RADIUS} y={-PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
         <circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} fill="none" stroke={isSelected ? '#7a2035' : stroke} strokeWidth={2} />
         {/* Texte SVG : foreignObject est mal placé sur certains navigateurs (Safari iPhone) */}
         {lines.map((line, i) => {
@@ -584,12 +637,12 @@ export default function GenealogyPage({ persons }: Props) {
       </g>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [persons, layout, selectedPerson, closeFamily]);
+  }), [persons, layout, selectedPerson, closeFamily, isUnlocked, photoVersion]);
 
   const query = normalize(search.trim());
   const results = query
     ? persons
-        .filter(p => query.split(/\s+/).every(w => normalize(`${p.prenom} ${p.autresPrenoms} ${getDisplayName(p)}`).includes(w)))
+        .filter(p => query.split(/\s+/).every(w => normalize(isUnlocked ? `${p.prenom} ${p.autresPrenoms} ${getDisplayName(p)}` : p.prenom).includes(w)))
         .slice(0, 8)
     : [];
 
@@ -610,10 +663,45 @@ export default function GenealogyPage({ persons }: Props) {
     ].filter(g => g.people.length > 0);
   };
 
+  // Charge en priorité les photos de la personne sélectionnée et de son entourage.
+  // Le chargement général de l'arbre continue indépendamment en arrière-plan.
+  useEffect(() => {
+    if (!isUnlocked || !selectedPerson) return;
+    const p = selectedPerson;
+    const entourageIds = [
+      p.id,
+      p.mere,
+      p.pere,
+      p.conjoint,
+      ...persons.filter(other => other.id !== p.id && (
+        (p.mere && (other.mere === p.mere || other.pere === p.mere)) ||
+        (p.pere && (other.mere === p.pere || other.pere === p.pere))
+      )).map(other => other.id),
+      ...persons.filter(other => other.mere === p.id || other.pere === p.id).map(other => other.id),
+    ].filter((id): id is string => Boolean(id));
+    const ids = Array.from(new Set(entourageIds)).filter(id =>
+      hasFamilyPhoto(id) && !requestedEntouragePhotoIds.current.has(id)
+    );
+    if (!ids.length) return;
+    ids.forEach(id => requestedEntouragePhotoIds.current.add(id));
+    void loadFamilyPhotos(ids, setFamilyPhotos).catch(error => {
+      ids.forEach(id => requestedEntouragePhotoIds.current.delete(id));
+      console.error('Chargement des photos de l’entourage impossible :', error);
+    });
+  }, [selectedPerson, persons, isUnlocked, photoVersion, handlePhotoBatch]);
+
   const onPhotoError = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.src = FALLBACK_SILHOUETTE; };
 
   return (
     <div className="genealogy-app">
+      {isUnlocked && photoProgress.total > photoProgress.loaded && (
+        <div className="photo-loading-progress" role="status" aria-live="polite">
+          <div className="photo-loading-label">Chargement des photos {photoProgress.loaded}/{photoProgress.total}</div>
+          <div className="photo-loading-track">
+            <div className="photo-loading-fill" style={{ width: `${Math.min(100, (photoProgress.loaded / photoProgress.total) * 100)}%` }} />
+          </div>
+        </div>
+      )}
       <div className="sub-controls">
         <div className="search-box">
           <input
@@ -631,7 +719,7 @@ export default function GenealogyPage({ persons }: Props) {
                 <li key={p.id}>
                   <button onClick={() => pickResult(p)}>
                     <span>{getDisplayName(p)}</span>
-                    <small>{p.dateNaissance}</small>
+                    {isUnlocked && <small>{p.dateNaissance}</small>}
                   </button>
                 </li>
               ))}
@@ -652,14 +740,14 @@ export default function GenealogyPage({ persons }: Props) {
           </select>
         )}
         <span className="badge">{persons.length} personnes</span>
-        <button
+        {isUnlocked && <button
           className="suggest-btn"
           onClick={() => setSuggestionFor(selectedPerson?.id ?? '')}
           aria-label="Information incorrecte ou recommandation"
           title="Information incorrecte ou recommandation"
         >
           ✏️<span className="suggest-text"> Information incorrecte ou recommandation</span>
-        </button>
+        </button>}
       </div>
 
       <div className="genealogy-content">
@@ -702,11 +790,11 @@ export default function GenealogyPage({ persons }: Props) {
               <div className="detail-panel-inner" key={selectedPerson.id}>
                 <div className="detail-head">
                   <div className="detail-photo-wrap">
-                    <img className="detail-photo" src={getPhotoUrl(selectedPerson.id)} alt={getDisplayName(selectedPerson)} onError={onPhotoError} />
+                    <img className="detail-photo" src={getPhotoUrl(selectedPerson.id)} alt={getDisplayName(selectedPerson)} loading="lazy" decoding="async" onError={onPhotoError} />
                   </div>
                   <div>
                     <h3>{getDisplayName(selectedPerson)}</h3>
-                    <p className="subtext">{getFormattedDateAndAge(selectedPerson).ageText || 'Âge inconnu'}</p>
+                    {isUnlocked && <p className="subtext">{getFormattedDateAndAge(selectedPerson).ageText || 'Âge inconnu'}</p>}
                   </div>
                 </div>
 
@@ -716,7 +804,7 @@ export default function GenealogyPage({ persons }: Props) {
                     <div className="relative-chips">
                       {group.people.map(r => (
                         <button key={r.id} className="relative-chip" onClick={() => select(r)}>
-                          <img src={getPhotoUrl(r.id)} alt="" onError={onPhotoError} />
+                          <img src={getPhotoUrl(r.id)} alt="" loading="lazy" decoding="async" onError={onPhotoError} />
                           {getDisplayName(r)}
                         </button>
                       ))}
@@ -724,24 +812,24 @@ export default function GenealogyPage({ persons }: Props) {
                   </div>
                 ))}
 
-                <div className="detail-info">
+                {isUnlocked && <div className="detail-info">
                   {selectedPerson.autresPrenoms && (<div className="detail-row"><span className="label">Autres prénoms</span><span className="value">{selectedPerson.autresPrenoms}</span></div>)}
                   {selectedPerson.maison && (<div className="detail-row"><span className="label">Maison</span><span className="value">{selectedPerson.maison}</span></div>)}
                   {selectedPerson.sexe && (<div className="detail-row"><span className="label">Sexe</span><span className="value">{selectedPerson.sexe.toUpperCase() === 'F' ? 'Femme' : 'Homme'}</span></div>)}
                   {selectedPerson.dateNaissance && (<div className="detail-row"><span className="label">Naissance</span><span className="value">{selectedPerson.jourMoisNaissance ? `${selectedPerson.jourMoisNaissance}/` : ''}{selectedPerson.dateNaissance}</span></div>)}
                   {selectedPerson.dateDeces && (<div className="detail-row"><span className="label">Décès</span><span className="value">{selectedPerson.jourMoisDeces ? `${selectedPerson.jourMoisDeces}/` : ''}{selectedPerson.dateDeces}</span></div>)}
-                </div>
+                </div>}
 
-                <button className="suggest-btn" onClick={() => setSuggestionFor(selectedPerson.id)}>
+                {isUnlocked && <button className="suggest-btn" onClick={() => setSuggestionFor(selectedPerson.id)}>
                   ✏️ Information incorrecte ou recommandation
-                </button>
+                </button>}
               </div>
             </>
           )}
         </aside>
       </div>
 
-      {suggestionFor !== null && (
+      {isUnlocked && suggestionFor !== null && (
         <SuggestionForm persons={persons} initialId={suggestionFor} onClose={() => setSuggestionFor(null)} />
       )}
     </div>

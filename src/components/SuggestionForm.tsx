@@ -16,6 +16,37 @@ type DateParts = { jour: string; mois: string; annee: string };
 
 const EMPTY_DATE: DateParts = { jour: '', mois: '', annee: '' };
 
+async function resizePhoto(file: File): Promise<{ full: string; thumbnail: string }> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('Choisissez une image JPG, PNG ou WebP.');
+  }
+  if (file.size > 12 * 1024 * 1024) throw new Error('La photo d’origine doit faire moins de 12 Mo.');
+  const source = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Impossible de lire cette image.')); };
+    image.src = url;
+  });
+  const scale = Math.min(1, 1600 / Math.max(source.naturalWidth, source.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Impossible de préparer la photo.');
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  const output = canvas.toDataURL('image/jpeg', 0.78);
+  if (output.length > 6.5 * 1024 * 1024) throw new Error('La photo compressée reste trop volumineuse.');
+  const thumbScale = Math.min(1, 360 / Math.max(canvas.width, canvas.height));
+  const thumbnailCanvas = document.createElement('canvas');
+  thumbnailCanvas.width = Math.max(1, Math.round(canvas.width * thumbScale));
+  thumbnailCanvas.height = Math.max(1, Math.round(canvas.height * thumbScale));
+  const thumbnailContext = thumbnailCanvas.getContext('2d');
+  if (!thumbnailContext) throw new Error('Impossible de créer la miniature.');
+  thumbnailContext.drawImage(canvas, 0, 0, thumbnailCanvas.width, thumbnailCanvas.height);
+  return { full: output, thumbnail: thumbnailCanvas.toDataURL('image/jpeg', 0.72) };
+}
+
 // La virgule, le point-virgule, les guillemets et les retours à la ligne casseraient le CSV
 const clean = (s: string) => s.replace(/[,;"\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -94,6 +125,7 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
   const [status, setStatus] = useState<'edit' | 'sending' | 'sheet' | 'mail' | 'failed'>('edit');
   const [fallback, setFallback] = useState({ subject: '', body: '' });
   const [copied, setCopied] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
 
   const person = personMap.get(personId);
   const showFields = mode === 'ajout' || !!person;
@@ -143,26 +175,40 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
     const before = person ? toCsvRecord(person) : null;
 
     let problem = '';
-    if (!record.prenom) problem = 'Le prénom est obligatoire.';
-    else if (!record.sexe) problem = 'Indiquez le sexe.';
-    else problem = dateError(form.naissance, 'Naissance') || dateError(form.deces, 'Décès');
+    const photoOnlyUpdate = mode === 'modification' && !!photoFile && !!person && !message.trim() && JSON.stringify(before) === JSON.stringify(record);
+    if (!record.prenom && !photoOnlyUpdate) problem = 'Le prénom est obligatoire.';
+    else if (!record.sexe && !photoOnlyUpdate) problem = 'Indiquez le sexe.';
+    else if (!photoOnlyUpdate) problem = dateError(form.naissance, 'Naissance') || dateError(form.deces, 'Décès');
     const { naissance: n, deces: d } = form;
     const stamp = (x: DateParts) => `${x.annee}${(x.mois || '00').padStart(2, '0')}${(x.jour || '00').padStart(2, '0')}`;
-    if (!problem && n.annee && d.annee && (d.annee < n.annee || (d.annee === n.annee && n.mois && d.mois && stamp(d) < stamp(n)))) {
+    if (!photoOnlyUpdate && !problem && n.annee && d.annee && (d.annee < n.annee || (d.annee === n.annee && n.mois && d.mois && stamp(d) < stamp(n)))) {
       problem = 'Le décès ne peut pas précéder la naissance.';
     }
-    if (!problem && record.pere && record.pere === record.mere) problem = 'Le père et la mère doivent être différents.';
-    if (!problem && record.conjoint && (record.conjoint === record.pere || record.conjoint === record.mere)) {
+    if (!photoOnlyUpdate && !problem && record.pere && record.pere === record.mere) problem = 'Le père et la mère doivent être différents.';
+    if (!photoOnlyUpdate && !problem && record.conjoint && (record.conjoint === record.pere || record.conjoint === record.mere)) {
       problem = 'Le conjoint ne peut pas être un des parents.';
     }
-    if (!problem && before && !message.trim() && JSON.stringify(before) === JSON.stringify(record)) {
+    if (!problem && before && !message.trim() && !photoFile && JSON.stringify(before) === JSON.stringify(record)) {
       problem = "Rien n'a changé : modifiez une information ou laissez un message.";
     }
     setError(problem);
     if (problem) return;
 
+    let photoData: string | undefined;
+    let photoThumbnailData: string | undefined;
+    if (photoFile) {
+      try {
+        const resized = await resizePhoto(photoFile);
+        photoData = resized.full;
+        photoThumbnailData = resized.thumbnail;
+      }
+      catch (err) { setError(err instanceof Error ? err.message : 'Photo illisible.'); return; }
+    }
+
     const suggestion: Suggestion = {
       type: mode,
+      photoData,
+      photoThumbnailData,
       auteur: clean(auteur),
       message: message.trim(),
       personne: record,
@@ -179,6 +225,12 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
       setStatus('failed');
     }
   };
+
+  useEffect(() => {
+    if (status !== 'sheet') return;
+    const timer = window.setTimeout(() => window.location.reload(), 1200);
+    return () => window.clearTimeout(timer);
+  }, [status]);
 
   const copy = () => {
     navigator.clipboard?.writeText(`${fallback.subject}\n\n${fallback.body}`).then(() => setCopied(true), () => setCopied(false));
@@ -249,6 +301,12 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
                     <datalist id="houses">{houses.map(h => <option key={h} value={h} />)}</datalist>
                   </label>
                 </div>
+
+                <label>Photo (facultatif)
+                  <input type="file" accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)} />
+                  <small>JPG, PNG ou WebP. La photo sera privée et réservée aux membres ayant le code familial. Une nouvelle photo remplace l’ancienne. Pour une personne existante, la photo peut être ajoutée même si son prénom ou son nom manque.</small>
+                </label>
 
                 <h3>Liens familiaux</h3>
                 <PersonPicker label="Père" all={persons} persons={others.filter(p => p.sexe.toUpperCase() !== 'F')} value={form.pere} onChange={(id) => set('pere', id)} />

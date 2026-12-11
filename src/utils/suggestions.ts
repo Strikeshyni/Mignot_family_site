@@ -1,7 +1,7 @@
+import { getFamilyToken, GENEALOGY_API_URL } from './genealogyApi';
 import type { Person } from '../types/types';
 import { getFormattedName } from './helper';
 
-const SHEET_SCRIPT_URL: string = 'https://script.google.com/macros/s/AKfycbzAejPUZq9zJEL9Cs28F2eJ5Lht7-Qh7rBoC6MnNKTVGjRaMz0Qk30pSFGGuBbxwc7Rmw/exec';
 const EMAIL = 'abelpong@gmail.com';
 
 // Mêmes colonnes, dans le même ordre, que le CSV
@@ -21,6 +21,8 @@ export interface Suggestion {
   message: string;
   personne: CsvRecord;
   avant: CsvRecord | null;
+  photoData?: string;
+  photoThumbnailData?: string;
 }
 
 export const toCsvRecord = (p: Person): CsvRecord => ({
@@ -100,12 +102,12 @@ export const mailtoLink = ({ subject, body }: { subject: string; body: string })
 
 async function post(url: string, contentType: string, payload: unknown) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), 45000);
   try {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': contentType, Accept: 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...((payload && typeof payload === 'object') ? payload as Record<string, unknown> : {}), token: getFamilyToken() }),
       signal: controller.signal,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -121,13 +123,14 @@ async function post(url: string, contentType: string, payload: unknown) {
 export async function sendSuggestion(s: Suggestion, persons: Person[]): Promise<'sheet' | 'mail'> {
   const mail = describeSuggestion(s, persons);
 
-  if (SHEET_SCRIPT_URL) {
+  if (GENEALOGY_API_URL) {
     try {
       // text/plain évite la pré-requête CORS, qu'Apps Script ne gère pas
-      const data = await post(SHEET_SCRIPT_URL, 'text/plain;charset=utf-8', { ...s, ...mail });
+      const data = await post(GENEALOGY_API_URL, 'text/plain;charset=utf-8', { ...s, ...mail });
       return data.applied ? 'sheet' : 'mail';
     } catch (err) {
       console.error('Google Sheet injoignable, envoi par mail :', err);
+      if (s.photoData) throw new Error('La photo n’a pas pu être transférée vers Drive. Réessayez ; elle ne sera pas jointe automatiquement au mail.');
     }
   }
 
