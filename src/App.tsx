@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import './App.css';
 import GenealogyPage from './pages/GenealogyPage';
 import GamesPage from './pages/GamesPage';
-import { clearFamilySession, loadGenealogy, unlockFamily } from './utils/genealogyApi';
+import { clearFamilySession, loadFamilyPhotos, loadGenealogy, unlockFamily } from './utils/genealogyApi';
+import { clearFamilyPhotos, setFamilyPhotos } from './utils/helper';
 import type { Person } from './types/types';
 
 type Page = 'genealogie' | 'jeux';
@@ -22,6 +23,8 @@ export default function App() {
     const data = await loadGenealogy();
     setPersons(data.persons);
     setIsUnlocked(data.unlocked);
+    if (data.unlocked) setFamilyPhotos(await loadFamilyPhotos());
+    else clearFamilyPhotos();
     return data;
   }, []);
 
@@ -59,6 +62,7 @@ export default function App() {
     } catch (error) {
       setCodeError(error instanceof Error ? error.message : 'Code incorrect ou service indisponible.');
       clearFamilySession();
+      clearFamilyPhotos();
     } finally {
       setUnlocking(false);
     }
