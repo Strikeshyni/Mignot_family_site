@@ -553,7 +553,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
     const name = getDisplayName(p);
     const lines = [
       ...wrapName(name, `600 13px ${FONT}`).map(text => ({ text, className: 'tree-name', height: 16 })),
-      ...[displayDate, ageText].filter(Boolean).map(text => ({ text: truncate(text, `11px ${FONT}`), className: 'tree-sub', height: 14 })),
+      ...(isUnlocked ? [displayDate, ageText].filter(Boolean).map(text => ({ text: truncate(text, `11px ${FONT}`), className: 'tree-sub', height: 14 })) : []),
     ];
     // Bloc de texte centré dans l'espace libre sous la photo
     let lineY = (CARD_HEIGHT + PHOTO_RADIUS - lines.reduce((sum, l) => sum + l.height, 0)) / 2;
