@@ -23,7 +23,7 @@ La généalogie est lue directement depuis le Google Sheet par l'application App
 - Propositions : l'API exige le jeton familial avant d'accepter un ajout ou une modification. La logique d'écriture dans le Sheet et l'onglet Historique est conservée.
 - Les mini-jeux et leurs salons continuent d'utiliser Firebase Realtime Database.
 
-Le code familial doit être suffisamment difficile à deviner. Un code à quatre chiffres offre seulement 10 000 possibilités ; privilégier un code plus long et adapter alors la longueur de saisie dans `src/App.tsx` et la validation associée.
+Le champ accepte 4 à 12 chiffres. Un code à quatre chiffres offre seulement 10 000 possibilités : dans les propriétés du script, privilégier un code d'au moins 8 chiffres.
 
 ## Données personnelles et CSV
 
