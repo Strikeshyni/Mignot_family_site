@@ -941,10 +941,6 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
             </ul>
           )}
         </div>
-        <div className="view-switch" role="group" aria-label="Mode d'affichage">
-          <button type="button" className={viewMode === 'tree' ? 'active' : ''} onClick={() => changeViewMode('tree')} aria-pressed={viewMode === 'tree'} title="Afficher en arbre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M5 8h14M5 8v5m14-5v5M5 13h14M5 13v7m7-7v7m7-7v7" /></svg><span>Arbre</span></button>
-          <button type="button" className={viewMode === 'circular' ? 'active' : ''} onClick={() => changeViewMode('circular')} aria-pressed={viewMode === 'circular'} title="Afficher en cercle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="4" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="12" cy="20" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg><span>Circulaire</span></button>
-        </div>
         {branches.length > 0 && (
           <select
             className="select-input"
@@ -957,6 +953,10 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
             {branches.map(b => <option key={b.id} value={b.id}>Branche de {b.prenom}</option>)}
           </select>
         )}
+        <div className="view-switch" role="group" aria-label="Mode d'affichage">
+          <button type="button" className={viewMode === 'tree' ? 'active' : ''} onClick={() => changeViewMode('tree')} aria-pressed={viewMode === 'tree'} title="Afficher en arbre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M5 8h14M5 8v5m14-5v5M5 13h14M5 13v7m7-7v7m7-7v7" /></svg><span>Arbre</span></button>
+          <button type="button" className={viewMode === 'circular' ? 'active' : ''} onClick={() => changeViewMode('circular')} aria-pressed={viewMode === 'circular'} title="Afficher en cercle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="4" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="12" cy="20" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg><span>Circulaire</span></button>
+        </div>
         <span className="badge">{persons.length} personnes</span>
         {isUnlocked && <button
           className="suggest-btn"
