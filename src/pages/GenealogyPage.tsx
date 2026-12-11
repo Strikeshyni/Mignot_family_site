@@ -571,7 +571,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         aria-label={name}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(p); } }}
       >
-        <title>{[name, displayDate, ageText].filter(Boolean).join(' · ')}</title>
+        <title>{[name, ...(isUnlocked ? [displayDate, ageText] : [])].filter(Boolean).join(' · ')}</title>
         <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx={12} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 3.5 : 1.5} />
         <clipPath id={`clip-${p.id}`}><circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} /></clipPath>
         <circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} fill="#e5dacb" />
