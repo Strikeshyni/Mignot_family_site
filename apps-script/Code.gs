@@ -59,6 +59,11 @@ function doPost(e) {
       return reply({ success: true, token: token, expiresAt: Date.now() + SESSION_TTL_SECONDS * 1000 });
     }
 
+    if (data.action === 'photos') {
+      if (!validSession(data.token)) throw new Error('Accès réservé à la famille.');
+      return reply({ success: true, photos: readPrivatePhotos() });
+    }
+
     if (!validSession(data.token)) throw new Error('Session expirée. Saisis à nouveau le code familial.');
     lock.waitLock(10000);
     if (data.type !== 'ajout' && data.type !== 'modification') throw new Error('Type inconnu');
@@ -68,9 +73,17 @@ function doPost(e) {
       try { result = apply(data); }
       catch (err) { result = { applied: false, note: 'Sheet non modifié : ' + err.message }; }
     }
+
+    let photoSaved = false;
+    if (data.photoData) {
+      const photoId = result.personId || (data.personne && data.personne.id);
+      if (!photoId) throw new Error("La photo n'a pas pu être associée à une personne.");
+      savePrivatePhoto(data.photoData, data.personne.prenom, data.personne.nomNaissance, photoId);
+      photoSaved = true;
+    }
     MailApp.sendEmail(EMAIL, String(data.subject).slice(0, 200),
       result.note + '\n\n' + String(data.body).slice(0, 5000));
-    return reply({ success: true, applied: result.applied });
+    return reply({ success: true, applied: result.applied, photoSaved: photoSaved });
   } catch (err) {
     return reply({ success: false, message: err.message });
   } finally {
@@ -198,5 +211,45 @@ function apply(data) {
       write(spouse, 'divorce', get(row, 'divorce'));
     }
   }
-  return { applied: true, note: 'Google Sheet mis à jour (anciennes valeurs dans l’onglet Historique).' };
+  return { applied: true, personId: record.id, note: 'Google Sheet mis à jour (anciennes valeurs dans l’onglet Historique).' };
+}
+
+
+// Photos privées : aucun fichier ni lien Drive n'est exposé aux visiteurs sans session familiale.
+const PRIVATE_PHOTO_FOLDER_ID = '1RZbysn7lNvh7GbcQYvfZJ0WeALR4-pRp';
+
+function readPrivatePhotos() {
+  const folder = DriveApp.getFolderById(PRIVATE_PHOTO_FOLDER_ID);
+  const files = folder.getFiles();
+  const photos = {};
+  while (files.hasNext()) {
+    const file = files.next();
+    const match = file.getName().match(/-(ID-\\d+)\\.(jpe?g|png|webp)$/i);
+    if (!match) continue;
+    const blob = file.getBlob();
+    const mime = blob.getContentType();
+    if (!/^image\\/(jpeg|png|webp)$/i.test(mime)) continue;
+    photos[match[1]] = 'data:' + mime + ';base64,' + Utilities.base64Encode(blob.getBytes());
+  }
+  return photos;
+}
+
+function savePrivatePhoto(dataUrl, prenom, nom, personId) {
+  const match = String(dataUrl).match(/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
+  if (!match) throw new Error('Format de photo non accepté.');
+  if (match[2].length > 7 * 1024 * 1024) throw new Error('Photo trop volumineuse (maximum 5 Mo).');
+  const mime = match[1].toLowerCase();
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+  const slug = function (value) {
+    return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
+  };
+  const filename = [slug(prenom), slug(nom), personId].filter(Boolean).join('-') + '.' + ext;
+  const folder = DriveApp.getFolderById(PRIVATE_PHOTO_FOLDER_ID);
+  const oldFiles = folder.getFiles();
+  while (oldFiles.hasNext()) {
+    const old = oldFiles.next();
+    if (old.getName().match(new RegExp('-' + personId.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '\\\\.(jpe?g|png|webp)$', 'i'))) old.setTrashed(true);
+  }
+  folder.createFile(Utilities.newBlob(Utilities.base64Decode(match[2]), mime, filename));
 }
