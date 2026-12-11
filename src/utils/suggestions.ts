@@ -101,7 +101,7 @@ export const mailtoLink = ({ subject, body }: { subject: string; body: string })
 
 async function post(url: string, contentType: string, payload: unknown) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), 45000);
   try {
     const res = await fetch(url, {
       method: 'POST',
