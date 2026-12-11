@@ -342,8 +342,8 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
     const maxDepth = Math.max(0, ...depthById.values());
     // Les anneaux restent assez espacés pour éviter le contact des bulles,
     // sans conserver l'ancien grand vide entre générations.
-    const nodeGap = NODE_DIAMETER + 36;
-    const familyGap = 72;
+    const nodeGap = NODE_DIAMETER + 10;
+    const familyGap = 48;
 
     // Un conjoint sans filiation renseignée ne doit pas être pris pour un
     // ancêtre : on le rattache à l'anneau de la génération de son partenaire.
@@ -505,7 +505,11 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         const groupArc = totalArcWidth > 0
           ? ((group.width + familyGap) / totalArcWidth) * Math.PI * 2
           : (Math.PI * 2) / Math.max(1, familyGroups.length);
-        const groupCenter = angleCursor + groupArc / 2;
+        // Sur la dernière génération, chaque fratrie est centrée dans l'axe
+        // de ses parents : les petits-enfants se retrouvent face à leur famille.
+        const groupCenter = depth === maxDepth && Number.isFinite(group.targetAngle)
+          ? group.targetAngle
+          : angleCursor + groupArc / 2;
         let consumed = 0;
         group.blocks.forEach((block, index) => {
           const blockWidth = group.widths[index];
