@@ -25,7 +25,7 @@ const NODE_DIAMETER = 112;
 const NODE_RADIUS = NODE_DIAMETER / 2;
 const PHOTO_DIAMETER = 54;
 const PHOTO_RADIUS = PHOTO_DIAMETER / 2;
-const GENERATION_GAP = 190;
+const GENERATION_GAP = 145;
 const TEXT_WIDTH = NODE_DIAMETER - 20;
 const MIN_SCALE = 0.015;
 const MAX_SCALE = 3;
@@ -378,7 +378,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
 
       const radiusBase = level === 0 && members.length === 1 ? 0 : 145 + level * GENERATION_GAP;
       const linearGap = NODE_DIAMETER + 18;
-      const groupGap = NODE_DIAMETER * 0.9;
+      const groupGap = NODE_DIAMETER * (level <= 2 ? 0.3 : 0.45);
       let radius = radiusBase;
       if (radius > 0 && familyGroups.length > 1) {
         // Agrandit le cercle si deux fratries sont trop proches angulairement,
@@ -732,7 +732,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       <g
         key={p.id}
         data-pid={p.id}
-        transform={`translate(${point.x}, ${point.y})`}
+        transform={`translate(${point.x}, ${point.y}) scale(${Math.max(0.88, 1.14 - point.level * 0.035)})`}
         opacity={getOpacity(p.id)}
         className="tree-node circular-tree-node"
         tabIndex={0}
