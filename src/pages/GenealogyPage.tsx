@@ -340,13 +340,29 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
     persons.forEach(person => getDepth(person));
 
     const maxDepth = Math.max(0, ...depthById.values());
-    const nodeGap = NODE_DIAMETER + 28;
-    const familyGap = 24;
+    const nodeGap = NODE_DIAMETER * 2 + 52;
+    const familyGap = 32;
+
+    // Un conjoint sans filiation renseignée ne doit pas être pris pour un
+    // ancêtre : on le rattache à l'anneau de la génération de son partenaire.
+    const spouseDepthById = new Map<string, number>();
+    persons.forEach(person => {
+      const depth = depthById.get(person.id) ?? 0;
+      const spouse = person.conjoint ? personById.get(person.conjoint) : undefined;
+      if (!spouse || depth < 1) return;
+      const ownParents = parentIdsOf(person).sort().join("::");
+      const spouseParents = parentIdsOf(spouse).sort().join("::");
+      if (ownParents !== spouseParents && (depthById.get(spouse.id) ?? 0) < depth) {
+        spouseDepthById.set(spouse.id, Math.min(spouseDepthById.get(spouse.id) ?? depth, depth));
+      }
+    });
     let previousGenerationRadius = 0;
 
-    // Les ancêtres fondateurs restent au centre, côte à côte : aucun anneau
-    // n'est créé pour eux.
-    const ancestors = persons.filter(person => depthById.get(person.id) === 0);
+    // Les ancêtres biologiques restent regroupés au centre ; les conjoints
+    // extérieurs, même sans parents connus, sont exclus de ce groupe.
+    const ancestors = persons.filter(person =>
+      depthById.get(person.id) === 0 && !spouseDepthById.has(person.id)
+    );
     const ancestorUnits: Person[][] = [];
     const ancestorAssigned = new Set<string>();
     ancestors.forEach(person => {
@@ -378,15 +394,18 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
 
     for (let depth = 1; depth <= maxDepth; depth++) {
       const generation = persons.filter(person => depthById.get(person.id) === depth);
-      const spouseIds = new Set<string>();
+      const spouseIds = new Set<string>(
+        persons.filter(person => spouseDepthById.get(person.id) === depth).map(person => person.id)
+      );
       generation.forEach(person => {
         const spouse = person.conjoint ? personById.get(person.conjoint) : undefined;
         if (!spouse || spouse.id === person.id) return;
         const ownParents = parentIdsOf(person).sort().join("::");
         const spouseParents = parentIdsOf(spouse).sort().join("::");
         if (ownParents !== spouseParents && depthById.get(spouse.id) !== undefined
-          && depthById.get(spouse.id)! <= depth && !positions.has(spouse.id)) {
+          && depthById.get(spouse.id)! <= depth) {
           spouseIds.add(spouse.id);
+          positions.delete(spouse.id);
         }
       });
 
