@@ -114,7 +114,7 @@ export function hasFamilyPhoto(id: string): boolean {
 }
 
 /** Charge uniquement les photos demandées, en réutilisant le cache IndexedDB si elles n'ont pas changé. */
-export async function loadFamilyPhotos(ids: string[]): Promise<Record<string, string>> {
+export async function loadFamilyPhotos(ids: string[], onBatch?: (photos: Record<string, string>) => void): Promise<Record<string, string>> {
   const session = readSession();
   if (!session) return {};
   const uniqueIds = Array.from(new Set(ids)).filter(id => Boolean(photoManifest[id]));
@@ -125,6 +125,7 @@ export async function loadFamilyPhotos(ids: string[]): Promise<Record<string, st
     if (cached && cached.updatedAt === photoManifest[id]) result[id] = cached.dataUrl;
     else missing.push(id);
   }
+  if (Object.keys(result).length) onBatch?.({ ...result });
   for (let offset = 0; offset < missing.length; offset += 16) {
     const batch = missing.slice(offset, offset + 16);
     const data = await request({ action: 'photos', token: session.token, ids: batch });
@@ -134,6 +135,7 @@ export async function loadFamilyPhotos(ids: string[]): Promise<Record<string, st
         await writeCachedPhoto(id, photoManifest[id], dataUrl);
       }
     }
+    if (Object.keys(data.photos || {}).length) onBatch?.({ ...data.photos });
   }
   return result;
 }

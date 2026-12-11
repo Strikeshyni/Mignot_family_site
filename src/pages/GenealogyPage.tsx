@@ -94,25 +94,23 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   }, []);
 
   useEffect(() => {
-    if (!isUnlocked || !('IntersectionObserver' in window)) return;
-    const elements = Array.from(containerRef.current?.querySelectorAll('[data-photo-id]') || []);
-    const observer = new IntersectionObserver(entries => {
-      const ids = entries.filter(entry => entry.isIntersecting).map(entry => (entry.target as Element).getAttribute('data-photo-id') || '').filter(id => id && hasFamilyPhoto(id) && !requestedPhotoIds.current.has(id));
-      if (!ids.length) return;
-      ids.forEach(id => requestedPhotoIds.current.add(id));
-      void loadFamilyPhotos(ids).then(setFamilyPhotos).catch(error => { ids.forEach(id => requestedPhotoIds.current.delete(id)); console.error('Chargement différé des photos impossible :', error); });
-    }, { root: containerRef.current, rootMargin: '180px' });
-    elements.forEach(element => observer.observe(element));
-    return () => observer.disconnect();
-  }, [persons, isUnlocked, photoVersion]);
-
-  useEffect(() => {
-    if (!isUnlocked || !selectedPerson) return;
-    const ids = [selectedPerson.id, selectedPerson.conjoint, selectedPerson.mere, selectedPerson.pere, ...persons.filter(p => p.mere === selectedPerson.id || p.pere === selectedPerson.id).map(p => p.id)].filter(id => id && hasFamilyPhoto(id) && !requestedPhotoIds.current.has(id));
+    if (!isUnlocked) {
+      requestedPhotoIds.current.clear();
+      return;
+    }
+    // Télécharge toutes les photos dans l'ordre des personnes de l'arbre,
+    // par lots successifs ; le cache IndexedDB évite de retélécharger celles inchangées.
+    const ids = persons
+      .map(person => person.id)
+      .filter(id => hasFamilyPhoto(id) && !requestedPhotoIds.current.has(id));
     if (!ids.length) return;
     ids.forEach(id => requestedPhotoIds.current.add(id));
-    void loadFamilyPhotos(ids).then(setFamilyPhotos).catch(error => { ids.forEach(id => requestedPhotoIds.current.delete(id)); console.error('Chargement des photos de la fiche impossible :', error); });
-  }, [selectedPerson, persons, isUnlocked, photoVersion]);
+    void loadFamilyPhotos(ids, setFamilyPhotos).catch(error => {
+      ids.forEach(id => requestedPhotoIds.current.delete(id));
+      console.error('Chargement des photos familiales impossible :', error);
+    });
+  }, [persons, isUnlocked, photoVersion]);
+
   const personMap = useMemo(() => new Map(persons.map(p => [p.id, p])), [persons]);
   
 
