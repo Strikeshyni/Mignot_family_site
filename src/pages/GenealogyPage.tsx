@@ -385,7 +385,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         const ownParents = parentIdsOf(person).sort().join("::");
         const spouseParents = parentIdsOf(spouse).sort().join("::");
         if (ownParents !== spouseParents && depthById.get(spouse.id) !== undefined
-          && depthById.get(spouse.id)! <= depth) {
+          && depthById.get(spouse.id)! <= depth && !positions.has(spouse.id)) {
           spouseIds.add(spouse.id);
         }
       });
