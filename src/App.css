@@ -207,3 +207,136 @@ body {
 @media (max-width: 480px) {
   .welcome-card { padding: 34px 23px 28px; }
 }
+
+
+/* Bandeau d'accès pour les visiteurs en mode anonymisé */
+.guest-access-banner {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 12px 22px;
+  color: #5b453d;
+  background: linear-gradient(110deg, #f3e8dc 0%, #fbf5ec 52%, #f0e4d9 100%);
+  border-bottom: 1px solid #dfcfc0;
+  box-shadow: 0 3px 12px rgba(69, 45, 32, .07);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.guest-access-banner > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 570px;
+  font-weight: 500;
+}
+
+.guest-access-banner > span::before {
+  content: "ℹ";
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 23px;
+  width: 23px;
+  height: 23px;
+  color: #fff;
+  background: #98715f;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.guest-access-banner form {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px;
+  background: rgba(255, 255, 255, .68);
+  border: 1px solid #e3d4c7;
+  border-radius: 11px;
+}
+
+.guest-access-banner input {
+  width: 138px;
+  min-width: 0;
+  height: 35px;
+  padding: 0 10px;
+  color: #49372f;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  outline: none;
+  font: inherit;
+  letter-spacing: 1.5px;
+  transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+}
+
+.guest-access-banner input::placeholder {
+  color: #a18d7e;
+  letter-spacing: 0;
+}
+
+.guest-access-banner input:focus {
+  background: #fff;
+  border-color: #b99583;
+  box-shadow: 0 0 0 3px rgba(122, 32, 53, .09);
+}
+
+.guest-access-banner button {
+  min-height: 35px;
+  padding: 0 15px;
+  color: #fff;
+  background: #7a2035;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .18s ease, transform .18s ease, opacity .18s ease;
+}
+
+.guest-access-banner button:hover:not(:disabled) {
+  background: #5f1729;
+  transform: translateY(-1px);
+}
+
+.guest-access-banner button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.guest-access-banner small {
+  flex-basis: 100%;
+  margin-top: -3px;
+  color: #a12c3d;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .guest-access-banner {
+    flex-direction: column;
+    gap: 9px;
+    padding: 11px 13px;
+    text-align: center;
+  }
+
+  .guest-access-banner > span {
+    justify-content: center;
+    max-width: 520px;
+    font-size: 12px;
+  }
+
+  .guest-access-banner form {
+    width: min(100%, 340px);
+  }
+
+  .guest-access-banner input {
+    flex: 1;
+    width: auto;
+  }
+}
