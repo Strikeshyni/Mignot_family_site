@@ -38,4 +38,5 @@ export async function loadGenealogy(): Promise<Person[]> {
     sexe: p.sexe || '', maison: p.maison || '', divorced: Boolean(p.divorced), quizz: Boolean(p.quizz),
   }));
 }
+export function getFamilyToken(): string | null { return readSession()?.token ?? null; }
 export function clearFamilySession(): void { sessionStorage.removeItem(TOKEN_KEY); }
