@@ -107,6 +107,7 @@ export async function prepareFamilyPhotoManifest(): Promise<void> {
   if (!session) { photoManifest = {}; return; }
   const data = await request({ action: 'photoManifest', token: session.token });
   photoManifest = data.manifest || {};
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('family-photo-manifest-ready'));
 }
 export function hasFamilyPhoto(id: string): boolean {
   return Boolean(photoManifest[id]);
