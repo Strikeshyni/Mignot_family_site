@@ -225,24 +225,24 @@ function readPrivatePhotos() {
   const photos = {};
   while (files.hasNext()) {
     const file = files.next();
-    const match = file.getName().match(/-(ID-\\d+)\\.(jpe?g|png|webp)$/i);
+    const match = file.getName().match(/-(ID-\d+)\.(jpe?g|png|webp)$/i);
     if (!match) continue;
     const blob = file.getBlob();
     const mime = blob.getContentType();
-    if (!/^image\\/(jpeg|png|webp)$/i.test(mime)) continue;
+    if (!/^image\/(jpeg|png|webp)$/i.test(mime)) continue;
     photos[match[1]] = 'data:' + mime + ';base64,' + Utilities.base64Encode(blob.getBytes());
   }
   return photos;
 }
 
 function savePrivatePhoto(dataUrl, prenom, nom, personId) {
-  const match = String(dataUrl).match(/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
+  const match = String(dataUrl).match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
   if (!match) throw new Error('Format de photo non accepté.');
   if (match[2].length > 7 * 1024 * 1024) throw new Error('Photo trop volumineuse (maximum 5 Mo).');
   const mime = match[1].toLowerCase();
   const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
   const slug = function (value) {
-    return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
   };
   const filename = [slug(prenom), slug(nom), personId].filter(Boolean).join('-') + '.' + ext;
@@ -252,7 +252,7 @@ function savePrivatePhoto(dataUrl, prenom, nom, personId) {
   while (oldFiles.hasNext()) {
     const old = oldFiles.next();
     const oldName = old.getName().toLowerCase();
-    if (oldName.indexOf(suffix + '.') >= 0 && /\\.(jpe?g|png|webp)$/i.test(oldName)) old.setTrashed(true);
+    if (oldName.indexOf(suffix + '.') >= 0 && /\.(jpe?g|png|webp)$/i.test(oldName)) old.setTrashed(true);
   }
   folder.createFile(Utilities.newBlob(Utilities.base64Decode(match[2]), mime, filename));
 }
