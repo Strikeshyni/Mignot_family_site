@@ -631,10 +631,19 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       if (!parentPoints.length) return;
       const parentX = parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length;
       const parentY = parentPoints.reduce((sum, point) => sum + point.y, 0) / parentPoints.length;
+      const startAngle = Math.atan2(parentY, parentX);
+      const endAngle = Math.atan2(childPoint.y, childPoint.x);
+      const angleDelta = Math.atan2(Math.sin(endAngle - startAngle), Math.cos(endAngle - startAngle));
+      const routeAngle = startAngle + angleDelta / 2;
+      const parentRadius = Math.hypot(parentX, parentY);
+      const childRadius = Math.hypot(childPoint.x, childPoint.y);
+      const routeRadius = (parentRadius + childRadius) / 2;
+      const controlX = Math.cos(routeAngle) * routeRadius;
+      const controlY = Math.sin(routeAngle) * routeRadius;
       paths.push(
-        <line
+        <path
           key={`parent-${child.id}`}
-          x1={parentX} y1={parentY} x2={childPoint.x} y2={childPoint.y}
+          d={`M ${parentX} ${parentY} Q ${controlX} ${controlY} ${childPoint.x} ${childPoint.y}`}
           className="tree-link"
         />
       );
