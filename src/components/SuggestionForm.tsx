@@ -180,6 +180,12 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
     }
   };
 
+  useEffect(() => {
+    if (status !== 'sheet') return;
+    const timer = window.setTimeout(() => window.location.reload(), 1200);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
   const copy = () => {
     navigator.clipboard?.writeText(`${fallback.subject}\n\n${fallback.body}`).then(() => setCopied(true), () => setCopied(false));
   };
