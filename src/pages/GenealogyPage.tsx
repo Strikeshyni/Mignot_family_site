@@ -678,17 +678,10 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       const parentX = parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length;
       const parentY = parentPoints.reduce((sum, point) => sum + point.y, 0) / parentPoints.length;
 
-      // Le milieu tient compte de chaque frère/sœur et de son conjoint.
+      // L'axe de filiation est centré uniquement sur les enfants biologiques.
+      // Les conjoints sont sur l'anneau intérieur et ne décalent pas cet axe.
       const familyMembers = new Map<string, Person>();
-      siblings.forEach(sibling => {
-        familyMembers.set(sibling.id, sibling);
-        if (sibling.conjoint) {
-          const spouse = personMap.get(sibling.conjoint);
-          if (spouse && radialLayout.get(spouse.id)?.level === (radialLayout.get(sibling.id)?.level)) {
-            familyMembers.set(spouse.id, spouse);
-          }
-        }
-      });
+      siblings.forEach(sibling => familyMembers.set(sibling.id, sibling));
       const familyPoints = Array.from(familyMembers.keys())
         .map(id => radialLayout.get(id))
         .filter((point): point is { x: number; y: number; level: number } => Boolean(point));
