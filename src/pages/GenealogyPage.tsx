@@ -57,6 +57,8 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const [history, setHistory] = useState<Person[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState('');
+  const [viewMode, setViewMode] = useState<'circular' | 'tree'>(() => { try { return localStorage.getItem('genealogy-view-mode') === 'tree' ? 'tree' : 'circular'; } catch { return 'circular'; } });
+  const changeViewMode = (mode: 'circular' | 'tree') => { setViewMode(mode); try { localStorage.setItem('genealogy-view-mode', mode); } catch { /* stockage indisponible */ } setSelectedPerson(null); setHistory([]); setExpanded(false); };
   // null : formulaire fermé ; '' : ouvert sans personne ; sinon l'ID présélectionné
   const [suggestionFor, setSuggestionFor] = useState<string | null>(null);
   const [photoVersion, setPhotoVersion] = useState(0);
@@ -535,6 +537,13 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
     return positions;
   }, [persons]); 
 
+  const treePositions = useMemo(() => {
+    const positions = new Map<string, { x: number; y: number; level: number }>();
+    layout.memberX.forEach((x, id) => { const level = layout.levelMap.get(id) ?? 0; positions.set(id, { x, y: level * 230, level }); });
+    return positions;
+  }, [layout]);
+  const activeLayout = viewMode === 'circular' ? radialLayout : treePositions;
+
   // --- VUE : centrage, zoom ---
   const moveTo = useCallback((t: Transform, smooth = true) => {
     setAnimate(smooth);
@@ -543,19 +552,19 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
 
   const bounds = useMemo(() => {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    radialLayout.forEach(({ x, y }) => {
+    activeLayout.forEach(({ x, y }) => {
       minX = Math.min(minX, x - NODE_RADIUS);
       maxX = Math.max(maxX, x + NODE_RADIUS);
       minY = Math.min(minY, y - NODE_RADIUS);
       maxY = Math.max(maxY, y + NODE_RADIUS);
     });
-    if (!radialLayout.size) return { minX: 0, maxX: 1, minY: 0, maxY: 1 };
+    if (!activeLayout.size) return { minX: 0, maxX: 1, minY: 0, maxY: 1 };
     return { minX, maxX, minY, maxY };
-  }, [radialLayout]);
+  }, [activeLayout]);
 
   const fitAll = useCallback((smooth = true) => {
     const el = containerRef.current;
-    if (!el || !el.clientWidth || radialLayout.size === 0) return;
+    if (!el || !el.clientWidth || activeLayout.size === 0) return;
     const { minX, maxX, minY, maxY } = bounds;
     const padding = 24;
     const scale = clampScale(Math.min(
@@ -568,12 +577,12 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       y: el.clientHeight / 2 - scale * (minY + maxY) / 2,
       scale,
     }, smooth);
-  }, [bounds, radialLayout, moveTo]);
+  }, [bounds, activeLayout, moveTo]);
 
   // Centre une personne dans la partie de l'écran non couverte par le panneau
   const centerOn = useCallback((id: string, panelOpen: boolean, smooth = true) => {
     const el = containerRef.current;
-    const point = radialLayout.get(id);
+    const point = activeLayout.get(id);
     if (!el || !point) return;
     const mobile = window.innerWidth <= MOBILE_BREAKPOINT;
     const width = el.clientWidth - (panelOpen && !mobile ? PANEL_WIDTH : 0);
@@ -584,7 +593,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       y: height / 2 - scale * point.y,
       scale,
     }, smooth);
-  }, [radialLayout, moveTo]);
+  }, [activeLayout, moveTo]);
 
   // L'ancêtre qui a le plus d'enfants sert de point de départ ; ses enfants forment les branches
   const { founder, branches } = useMemo(() => {
@@ -736,9 +745,21 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   // --- DESSIN DES LIENS (Couples sans enfants + Divorces) ---
   const links = useMemo(() => {
     const paths: React.ReactNode[] = [];
+    if (viewMode === 'tree') {
+      persons.forEach(child => {
+        const parents = [child.mere, child.pere].filter((id): id is string => Boolean(id && personMap.has(id))).map(id => activeLayout.get(id)).filter((point): point is { x: number; y: number; level: number } => Boolean(point));
+        const childPoint = activeLayout.get(child.id);
+        if (!parents.length || !childPoint) return;
+        const parentX = parents.reduce((sum, point) => sum + point.x, 0) / parents.length;
+        const parentBottom = Math.max(...parents.map(point => point.y + 70));
+        const childTop = childPoint.y - 70;
+        const jointY = parentBottom + Math.max(12, (childTop - parentBottom) / 2);
+        paths.push(<path key={'tree-link-' + child.id} d={'M ' + parentX + ' ' + parentBottom + ' V ' + jointY + ' H ' + childPoint.x + ' V ' + childTop} className="tree-link" />);
+      });
+    }
     // Cercles guides : chaque anneau matérialise une génération.
     const rings = new Map<number, number[]>();
-    radialLayout.forEach(point => {
+    if (viewMode === 'circular') activeLayout.forEach(point => {
       if (point.level === 0) return;
       if (!rings.has(point.level)) rings.set(point.level, []);
       rings.get(point.level)!.push(Math.hypot(point.x, point.y));
@@ -751,8 +772,8 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
     });
     // Traits de couple
     layout.couples.forEach(couple => {
-      const a = radialLayout.get(couple.id1);
-      const b = radialLayout.get(couple.id2);
+      const a = activeLayout.get(couple.id1);
+      const b = activeLayout.get(couple.id2);
       if (!a || !b) return;
       paths.push(
         <line
@@ -768,9 +789,9 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
     persons.forEach(child => {
       const parentPoints = [child.mere, child.pere]
         .filter((id): id is string => Boolean(id && personMap.has(id)))
-        .map(id => radialLayout.get(id))
+        .map(id => activeLayout.get(id))
         .filter((point): point is { x: number; y: number; level: number } => Boolean(point));
-      const childPoint = radialLayout.get(child.id);
+      const childPoint = activeLayout.get(child.id);
       if (!parentPoints.length || !childPoint) return;
 
       const unionX = parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length;
@@ -785,10 +806,10 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       );
     });
     return paths;
-  }, [persons, radialLayout, layout]);
+  }, [persons, activeLayout, layout, viewMode, personMap]);
 
   const nodes = useMemo(() => persons.map(p => {
-    const point = radialLayout.get(p.id) || { x: 0, y: 0, level: 0 };
+    const point = activeLayout.get(p.id) || { x: 0, y: 0, level: 0 };
     const isFemale = p.sexe?.toUpperCase() === 'F';
     const isSelected = selectedPerson?.id === p.id;
     const { displayDate, ageText } = getFormattedDateAndAge(p);
@@ -818,7 +839,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         {isUnlocked && ageText && <text x="0" y="51" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(ageText, `10px ${FONT}`)}</text>}
       </g>
     );
-  }), [persons, radialLayout, selectedPerson, closeFamily, isUnlocked, photoVersion]);
+  }), [persons, activeLayout, selectedPerson, closeFamily, isUnlocked, photoVersion]);
 
   const query = normalize(search.trim());
   const results = query
@@ -907,6 +928,10 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
               {results.length === 0 && <li className="no-result">Aucun résultat</li>}
             </ul>
           )}
+        </div>
+        <div className="view-switch" role="group" aria-label="Mode d'affichage">
+          <button type="button" className={viewMode === 'tree' ? 'active' : ''} onClick={() => changeViewMode('tree')} aria-pressed={viewMode === 'tree'} title="Afficher en arbre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M5 8h14M5 8v5m14-5v5M5 13h14M5 13v7m7-7v7m7-7v7" /></svg><span>Arbre</span></button>
+          <button type="button" className={viewMode === 'circular' ? 'active' : ''} onClick={() => changeViewMode('circular')} aria-pressed={viewMode === 'circular'} title="Afficher en cercle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="4" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="12" cy="20" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg><span>Circulaire</span></button>
         </div>
         {branches.length > 0 && (
           <select
