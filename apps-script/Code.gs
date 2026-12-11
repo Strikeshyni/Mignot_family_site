@@ -243,7 +243,7 @@ function readPrivatePhotoManifest() {
     if (!id) continue;
     const updatedAt = file.getLastUpdated().getTime();
     const isThumb = /-thumb\.(jpe?g|png|webp)$/i.test(file.getName());
-    if (!manifest[id] || isThumb || updatedAt > manifest[id]) manifest[id] = updatedAt;
+    if (isThumb || !manifest[id]) manifest[id] = updatedAt;
   }
   return manifest;
 }
