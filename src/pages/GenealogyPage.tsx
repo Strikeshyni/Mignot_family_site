@@ -484,7 +484,11 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       let angleCursor = -Math.PI / 2;
       const partnerAngles = new Map<string, number>();
       familyGroups.forEach(group => {
-        const groupArc = (group.width + familyGap) / generationRadius;
+        // Répartit les groupes sur 360° : l'ancienne conversion largeur/rayon
+        // laissait un arc inutilisé et concentrait visuellement les familles.
+        const groupArc = totalArcWidth > 0
+          ? ((group.width + familyGap) / totalArcWidth) * Math.PI * 2
+          : (Math.PI * 2) / Math.max(1, familyGroups.length);
         const groupCenter = angleCursor + groupArc / 2;
         let consumed = 0;
         group.blocks.forEach((block, index) => {
