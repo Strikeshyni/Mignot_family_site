@@ -19,15 +19,15 @@ interface Props {
 
 const FOCUS_DIMMED_OPACITY = 0.6;
 const CARD_WIDTH = 140; // dimensions utilisées par le calcul historique des unités familiales
-const SPOUSE_GAP = 36;
-const UNIT_GAP = 36;
-const NODE_DIAMETER = 112;
+const SPOUSE_GAP = 30;
+const UNIT_GAP = 30;
+const NODE_DIAMETER = 140;
 const NODE_RADIUS = NODE_DIAMETER / 2;
-const PHOTO_DIAMETER = 54;
+const PHOTO_DIAMETER = 60;
 const PHOTO_RADIUS = PHOTO_DIAMETER / 2;
-const TEXT_WIDTH = NODE_DIAMETER - 20;
-const MIN_SCALE = 0.5;
-const MAX_SCALE = 3;
+const TEXT_WIDTH = NODE_DIAMETER - 40;
+const MIN_SCALE = 0.1;
+const MAX_SCALE = 2;
 const MOBILE_BREAKPOINT = 800; // même valeur que dans GenealogyPage.css
 const PANEL_WIDTH = 360;
 const SHEET_RATIO = 0.48; // hauteur du panneau replié sur mobile (voir CSS)
