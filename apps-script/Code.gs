@@ -82,9 +82,12 @@ function doPost(e) {
       savePrivatePhoto(data.photoData, data.personne.prenom, data.personne.nomNaissance, photoId);
       photoSaved = true;
     }
-    MailApp.sendEmail(EMAIL, String(data.subject).slice(0, 200),
-      result.note + '\n\n' + String(data.body).slice(0, 5000));
-    return reply({ success: true, applied: result.applied || photoSaved, photoSaved: photoSaved });
+    let emailSent = true;
+    try {
+      MailApp.sendEmail(EMAIL, String(data.subject).slice(0, 200),
+        result.note + (photoSaved ? '\\nPhoto Drive enregistrée.' : '') + '\\n\\n' + String(data.body).slice(0, 5000));
+    } catch (mailError) { emailSent = false; }
+    return reply({ success: true, applied: result.applied || photoSaved, photoSaved: photoSaved, emailSent: emailSent });
   } catch (err) {
     return reply({ success: false, message: err.message });
   } finally {
