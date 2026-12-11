@@ -829,7 +829,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(p); } }}
       >
         <title>{[name, ...(isUnlocked ? [displayDate, ageText] : [])].filter(Boolean).join(' · ')}</title>
-        <circle r={NODE_RADIUS} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 4 : 2} />
+        {viewMode === 'tree' ? <rect x={-CARD_WIDTH / 2} y={-70} width={CARD_WIDTH} height={140} rx={14} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 4 : 2} /> : <circle r={NODE_RADIUS} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 4 : 2} />}
         <clipPath id={`clip-${p.id}`}><circle cx="0" cy="-19" r={PHOTO_RADIUS} /></clipPath>
         <circle cx="0" cy="-19" r={PHOTO_RADIUS} fill="#e5dacb" />
         <image data-photo-id={p.id} href={getPhotoUrl(p.id)} x={-PHOTO_RADIUS} y={-19 - PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
