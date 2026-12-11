@@ -819,12 +819,21 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       const a = activeLayout.get(couple.id1);
       const b = activeLayout.get(couple.id2);
       if (!a || !b) return;
-      const unionY = viewMode === 'tree' ? a.level * 168 + 47 : a.y;
+      const unionY = viewMode === 'tree' ? a.level * 168 + 47 : (a.y + b.y) / 2;
+      // En circulaire, le trait reste horizontal et rejoint le bord de chaque
+      // cercle (au lieu de partir des centres ou d'utiliser la hauteur de a).
+      const circularOffset = Math.min(NODE_RADIUS, Math.abs(unionY - a.y));
+      const circularOffsetB = Math.min(NODE_RADIUS, Math.abs(unionY - b.y));
+      const circularEdgeA = Math.sqrt(Math.max(0, NODE_RADIUS ** 2 - circularOffset ** 2));
+      const circularEdgeB = Math.sqrt(Math.max(0, NODE_RADIUS ** 2 - circularOffsetB ** 2));
+      const aIsLeft = a.x <= b.x;
+      const circularX1 = a.x + (aIsLeft ? circularEdgeA : -circularEdgeA);
+      const circularX2 = b.x + (aIsLeft ? -circularEdgeB : circularEdgeB);
       paths.push(
         <line
           key={`couple-${couple.unionKey}`}
-          x1={viewMode === 'tree' ? Math.min(a.x, b.x) + CARD_WIDTH / 2 : a.x} y1={unionY}
-          x2={viewMode === 'tree' ? Math.max(a.x, b.x) - CARD_WIDTH / 2 : b.x} y2={unionY}
+          x1={viewMode === 'tree' ? Math.min(a.x, b.x) + CARD_WIDTH / 2 : circularX1} y1={unionY}
+          x2={viewMode === 'tree' ? Math.max(a.x, b.x) - CARD_WIDTH / 2 : circularX2} y2={unionY}
           className="tree-union-line"
           strokeDasharray={couple.isDivorced ? '6,6' : 'none'}
         />
