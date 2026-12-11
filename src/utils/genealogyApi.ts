@@ -3,7 +3,7 @@ import type { Person } from '../types/types';
 export const GENEALOGY_API_URL = import.meta.env.VITE_GENEALOGY_API_URL ?? 'https://script.google.com/macros/s/AKfycbzAejPUZq9zJEL9Cs28F2eJ5Lht7-Qh7rBoC6MnNKTVGjRaMz0Qk30pSFGGuBbxwc7Rmw/exec';
 const TOKEN_KEY = 'mignot_family_session_v1';
 type ApiPerson = Partial<Person> & { id: string; prenom: string };
-type ApiResponse = { success?: boolean; token?: string; expiresAt?: number; persons?: ApiPerson[]; access?: string; message?: string };
+type ApiResponse = { success?: boolean; token?: string; expiresAt?: number; persons?: ApiPerson[]; access?: string; message?: string; photos?: Record<string, string> };
 
 function readSession(): { token: string; expiresAt: number } | null {
   try {
@@ -38,3 +38,11 @@ export async function loadGenealogy(): Promise<{ persons: Person[]; unlocked: bo
 }
 export function getFamilyToken(): string | null { return readSession()?.token ?? null; }
 export function clearFamilySession(): void { sessionStorage.removeItem(TOKEN_KEY); }
+
+/** Charge les photos Drive uniquement avec un jeton familial valide. */
+export async function loadFamilyPhotos(): Promise<Record<string, string>> {
+  const session = readSession();
+  if (!session) return {};
+  const data = await request({ action: 'photos', token: session.token });
+  return data.photos || {};
+}
