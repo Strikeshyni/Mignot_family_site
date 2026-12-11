@@ -4,10 +4,10 @@
  * CONFIGURATION
  * 1. Coller ce fichier dans Code.gs du projet Apps Script lié au Google Sheet.
  * 2. Apps Script > Paramètres du projet > Propriétés du script :
- *      FAMILY_ACCESS_CODE = votre code familial (choisir idéalement 8 chiffres ou plus)
+ *      FAMILY_ACCESS_CODE = code familial
  * 3. Déployer > Gérer les déploiements > Modifier > Nouvelle version.
  *    Application Web, exécuter en tant que Moi, accès : Tout le monde.
- * 4. Conserver l'URL /exec dans VITE_GENEALOGY_API_URL (ou dans le fallback du client).
+ * 4. Conserver l'URL /exec dans VITE_GENEALOGY_API_URL.
  *
  * Sécurité : doGet ne renvoie que prénom + liens nécessaires en mode public.
  * Les champs privés ne sont renvoyés qu'avec un jeton de session émis après vérification.
