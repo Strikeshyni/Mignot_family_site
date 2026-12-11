@@ -17,7 +17,7 @@ interface Props {
   isUnlocked: boolean;
 }
 
-const FOCUS_DIMMED_OPACITY = 0.6;
+const FOCUS_DIMMED_OPACITY = 0.7;
 const CARD_WIDTH = 140; // dimensions utilisées par le calcul historique des unités familiales
 const SPOUSE_GAP = 30;
 const UNIT_GAP = 30;
