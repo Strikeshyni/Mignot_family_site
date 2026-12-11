@@ -180,7 +180,7 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
     if (!problem && record.conjoint && (record.conjoint === record.pere || record.conjoint === record.mere)) {
       problem = 'Le conjoint ne peut pas être un des parents.';
     }
-    if (!problem && before && !message.trim() && JSON.stringify(before) === JSON.stringify(record)) {
+    if (!problem && before && !message.trim() && !photoFile && JSON.stringify(before) === JSON.stringify(record)) {
       problem = "Rien n'a changé : modifiez une information ou laissez un message.";
     }
     setError(problem);
