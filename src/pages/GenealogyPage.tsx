@@ -12,6 +12,7 @@ import SuggestionForm from '../components/SuggestionForm';
 
 interface Props {
   persons: Person[];
+  isUnlocked: boolean;
 }
 
 const FOCUS_DIMMED_OPACITY = 0.4;
@@ -62,7 +63,7 @@ function wrapName(name: string, font: string): string[] {
     .map(line => truncate(line, font));
 }
 
-export default function GenealogyPage({ persons }: Props) {
+export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
   const [history, setHistory] = useState<Person[]>([]);
@@ -84,6 +85,7 @@ export default function GenealogyPage({ persons }: Props) {
 
   const getDisplayName = (p: Person): string => {
     if (!p) return '';
+    if (!isUnlocked) return p.prenom;
     const isFemale = p.sexe?.toUpperCase() === 'F';
     const spouse = p.conjoint ? personMap.get(p.conjoint) : undefined;
     const isDivorced = p.divorced;
@@ -584,12 +586,12 @@ export default function GenealogyPage({ persons }: Props) {
       </g>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [persons, layout, selectedPerson, closeFamily]);
+  }), [persons, layout, selectedPerson, closeFamily, isUnlocked]);
 
   const query = normalize(search.trim());
   const results = query
     ? persons
-        .filter(p => query.split(/\s+/).every(w => normalize(`${p.prenom} ${p.autresPrenoms} ${getDisplayName(p)}`).includes(w)))
+        .filter(p => query.split(/\s+/).every(w => normalize(isUnlocked ? `${p.prenom} ${p.autresPrenoms} ${getDisplayName(p)}` : p.prenom).includes(w)))
         .slice(0, 8)
     : [];
 
@@ -631,7 +633,7 @@ export default function GenealogyPage({ persons }: Props) {
                 <li key={p.id}>
                   <button onClick={() => pickResult(p)}>
                     <span>{getDisplayName(p)}</span>
-                    <small>{p.dateNaissance}</small>
+                    {isUnlocked && <small>{p.dateNaissance}</small>}
                   </button>
                 </li>
               ))}
@@ -652,14 +654,14 @@ export default function GenealogyPage({ persons }: Props) {
           </select>
         )}
         <span className="badge">{persons.length} personnes</span>
-        <button
+        {isUnlocked && <button
           className="suggest-btn"
           onClick={() => setSuggestionFor(selectedPerson?.id ?? '')}
           aria-label="Information incorrecte ou recommandation"
           title="Information incorrecte ou recommandation"
         >
           ✏️<span className="suggest-text"> Information incorrecte ou recommandation</span>
-        </button>
+        </button>}
       </div>
 
       <div className="genealogy-content">
@@ -706,7 +708,7 @@ export default function GenealogyPage({ persons }: Props) {
                   </div>
                   <div>
                     <h3>{getDisplayName(selectedPerson)}</h3>
-                    <p className="subtext">{getFormattedDateAndAge(selectedPerson).ageText || 'Âge inconnu'}</p>
+                    {isUnlocked && <p className="subtext">{getFormattedDateAndAge(selectedPerson).ageText || 'Âge inconnu'}</p>}
                   </div>
                 </div>
 
@@ -724,24 +726,24 @@ export default function GenealogyPage({ persons }: Props) {
                   </div>
                 ))}
 
-                <div className="detail-info">
+                {isUnlocked && <div className="detail-info">
                   {selectedPerson.autresPrenoms && (<div className="detail-row"><span className="label">Autres prénoms</span><span className="value">{selectedPerson.autresPrenoms}</span></div>)}
                   {selectedPerson.maison && (<div className="detail-row"><span className="label">Maison</span><span className="value">{selectedPerson.maison}</span></div>)}
                   {selectedPerson.sexe && (<div className="detail-row"><span className="label">Sexe</span><span className="value">{selectedPerson.sexe.toUpperCase() === 'F' ? 'Femme' : 'Homme'}</span></div>)}
                   {selectedPerson.dateNaissance && (<div className="detail-row"><span className="label">Naissance</span><span className="value">{selectedPerson.jourMoisNaissance ? `${selectedPerson.jourMoisNaissance}/` : ''}{selectedPerson.dateNaissance}</span></div>)}
                   {selectedPerson.dateDeces && (<div className="detail-row"><span className="label">Décès</span><span className="value">{selectedPerson.jourMoisDeces ? `${selectedPerson.jourMoisDeces}/` : ''}{selectedPerson.dateDeces}</span></div>)}
-                </div>
+                </div>}
 
-                <button className="suggest-btn" onClick={() => setSuggestionFor(selectedPerson.id)}>
+                {isUnlocked && <button className="suggest-btn" onClick={() => setSuggestionFor(selectedPerson.id)}>
                   ✏️ Information incorrecte ou recommandation
-                </button>
+                </button>}
               </div>
             </>
           )}
         </aside>
       </div>
 
-      {suggestionFor !== null && (
+      {isUnlocked && suggestionFor !== null && (
         <SuggestionForm persons={persons} initialId={suggestionFor} onClose={() => setSuggestionFor(null)} />
       )}
     </div>
