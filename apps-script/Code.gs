@@ -76,8 +76,9 @@ function doPost(e) {
 
     let photoSaved = false;
     if (data.photoData) {
+      if (!result.applied) throw new Error("La fiche doit être enregistrée dans le Google Sheet avant d'ajouter sa photo.");
       const photoId = result.personId || (data.personne && data.personne.id);
-      if (!photoId) throw new Error("La photo n'a pas pu être associée à une personne.");
+      if (!photoId || photoId === 'NOUVEAU') throw new Error("La photo n'a pas pu être associée à une personne.");
       savePrivatePhoto(data.photoData, data.personne.prenom, data.personne.nomNaissance, photoId);
       photoSaved = true;
     }
@@ -246,10 +247,12 @@ function savePrivatePhoto(dataUrl, prenom, nom, personId) {
   };
   const filename = [slug(prenom), slug(nom), personId].filter(Boolean).join('-') + '.' + ext;
   const folder = DriveApp.getFolderById(PRIVATE_PHOTO_FOLDER_ID);
+  const suffix = '-' + personId.toLowerCase();
   const oldFiles = folder.getFiles();
   while (oldFiles.hasNext()) {
     const old = oldFiles.next();
-    if (old.getName().match(new RegExp('-' + personId.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '\\\\.(jpe?g|png|webp)$', 'i'))) old.setTrashed(true);
+    const oldName = old.getName().toLowerCase();
+    if (oldName.indexOf(suffix + '.') >= 0 && /\\.(jpe?g|png|webp)$/i.test(oldName)) old.setTrashed(true);
   }
   folder.createFile(Utilities.newBlob(Utilities.base64Decode(match[2]), mime, filename));
 }
