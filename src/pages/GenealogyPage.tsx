@@ -76,6 +76,14 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const [photoVersion, setPhotoVersion] = useState(0);
   const requestedPhotoIds = useRef(new Set<string>());
   const requestedEntouragePhotoIds = useRef(new Set<string>());
+  const loadedPhotoIds = useRef(new Set<string>());
+  const [photoProgress, setPhotoProgress] = useState({ loaded: 0, total: 0 });
+
+  const handlePhotoBatch = useCallback((photos: Record<string, string>) => {
+    setFamilyPhotos(photos);
+    Object.keys(photos).forEach(id => loadedPhotoIds.current.add(id));
+    setPhotoProgress(progress => ({ ...progress, loaded: loadedPhotoIds.current.size }));
+  }, []);
 
   const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, scale: 0.8 });
   const [animate, setAnimate] = useState(false);
@@ -88,6 +96,8 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   useEffect(() => {
     requestedPhotoIds.current.clear();
     requestedEntouragePhotoIds.current.clear();
+    loadedPhotoIds.current.clear();
+    setPhotoProgress({ loaded: 0, total: 0 });
   }, [isUnlocked]);
 
   useEffect(() => {
@@ -96,6 +106,12 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
     window.addEventListener('family-photo-manifest-ready', refresh);
     return () => { window.removeEventListener('family-photos-updated', refresh); window.removeEventListener('family-photo-manifest-ready', refresh); };
   }, []);
+
+  useEffect(() => {
+    if (!isUnlocked) return;
+    const total = persons.filter(person => hasFamilyPhoto(person.id)).length;
+    setPhotoProgress({ loaded: loadedPhotoIds.current.size, total });
+  }, [persons, isUnlocked, photoVersion]);
 
   useEffect(() => {
     if (!isUnlocked) {
@@ -109,11 +125,11 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       .filter(id => hasFamilyPhoto(id) && !requestedPhotoIds.current.has(id));
     if (!ids.length) return;
     ids.forEach(id => requestedPhotoIds.current.add(id));
-    void loadFamilyPhotos(ids, setFamilyPhotos).catch(error => {
+    void loadFamilyPhotos(ids, handlePhotoBatch).catch(error => {
       ids.forEach(id => requestedPhotoIds.current.delete(id));
       console.error('Chargement des photos familiales impossible :', error);
     });
-  }, [persons, isUnlocked, photoVersion]);
+  }, [persons, isUnlocked, photoVersion, handlePhotoBatch]);
 
   const personMap = useMemo(() => new Map(persons.map(p => [p.id, p])), [persons]);
   
@@ -672,12 +688,20 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       ids.forEach(id => requestedEntouragePhotoIds.current.delete(id));
       console.error('Chargement des photos de l’entourage impossible :', error);
     });
-  }, [selectedPerson, persons, isUnlocked, photoVersion]);
+  }, [selectedPerson, persons, isUnlocked, photoVersion, handlePhotoBatch]);
 
   const onPhotoError = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.src = FALLBACK_SILHOUETTE; };
 
   return (
     <div className="genealogy-app">
+      {isUnlocked && photoProgress.total > photoProgress.loaded && (
+        <div className="photo-loading-progress" role="status" aria-live="polite">
+          <div className="photo-loading-label">Chargement des photos {photoProgress.loaded}/{photoProgress.total}</div>
+          <div className="photo-loading-track">
+            <div className="photo-loading-fill" style={{ width: `${Math.min(100, (photoProgress.loaded / photoProgress.total) * 100)}%` }} />
+          </div>
+        </div>
+      )}
       <div className="sub-controls">
         <div className="search-box">
           <input
