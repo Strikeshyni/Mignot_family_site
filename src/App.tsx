@@ -23,8 +23,10 @@ export default function App() {
     const data = await loadGenealogy();
     setPersons(data.persons);
     setIsUnlocked(data.unlocked);
-    if (data.unlocked) setFamilyPhotos(await loadFamilyPhotos());
-    else clearFamilyPhotos();
+    if (data.unlocked) {
+      try { setFamilyPhotos(await loadFamilyPhotos()); }
+      catch (error) { console.error('Chargement des photos Drive impossible :', error); setFamilyPhotos({}); }
+    } else clearFamilyPhotos();
     return data;
   }, []);
 
