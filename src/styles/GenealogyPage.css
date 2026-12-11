@@ -152,7 +152,7 @@
 .circular-tree-node { cursor: pointer; }
 .circular-tree-name { font-size: 10px; font-weight: 700; fill: #2c1e18; }
 .circular-tree-sub { font-size: 9px; fill: #8c7a6b; }
-.tree-name { font-size: 13px; font-weight: 600; fill: #2c1e18; }
+.tree-name { font-size: 10px; font-weight: 600; fill: #2c1e18; }
 .tree-sub { font-size: 11px; fill: #8c7a6b; }
 .tree-link { fill: none; stroke: #a89487; stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
 .tree-union-line { fill: none; stroke: #a3827e; stroke-width: 2px; }

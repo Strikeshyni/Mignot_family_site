@@ -25,8 +25,8 @@ const NODE_DIAMETER = 140;
 const NODE_RADIUS = NODE_DIAMETER / 2;
 const PHOTO_DIAMETER = 60;
 const PHOTO_RADIUS = PHOTO_DIAMETER / 2;
-const TEXT_WIDTH = NODE_DIAMETER - 40;
-const MIN_SCALE = 0.1;
+const TEXT_WIDTH = NODE_DIAMETER - 35;
+const MIN_SCALE = 0.05;
 const MAX_SCALE = 2;
 const MOBILE_BREAKPOINT = 800; // même valeur que dans GenealogyPage.css
 const PANEL_WIDTH = 360;
@@ -912,14 +912,14 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         <title>{[name, ...(isUnlocked ? [displayDate, ageText] : [])].filter(Boolean).join(' · ')}</title>
         {viewMode === 'tree' ? (
           <>
-            <rect x={-CARD_WIDTH / 2} y={-70} width={CARD_WIDTH} height={140} rx={12} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 3.5 : 1.5} />
+            <rect x={-CARD_WIDTH / 2} y={-70} width={CARD_WIDTH} height={80} rx={12} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 3.5 : 1.5} />
             <clipPath id={`clip-${p.id}`}><circle cx="0" cy="-70" r={PHOTO_RADIUS} /></clipPath>
             <circle cx="0" cy="-70" r={PHOTO_RADIUS} fill="#e5dacb" />
             <image data-photo-id={p.id} href={getPhotoUrl(p.id)} x={-PHOTO_RADIUS} y={-70 - PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
             <circle cx="0" cy="-70" r={PHOTO_RADIUS} fill="none" stroke={isSelected ? '#7a2035' : stroke} strokeWidth="1.5" />
-            <text x="0" y="-7" textAnchor="middle" className="tree-name circular-tree-name">{shortName}</text>
-            {isUnlocked && displayDate && <text x="0" y="10" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(displayDate, `10px ${FONT}`)}</text>}
-            {isUnlocked && ageText && <text x="0" y="23" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(ageText, `10px ${FONT}`)}</text>}
+            <text x="0" y="-25" textAnchor="middle" className="tree-name circular-tree-name">{shortName}</text>
+            {isUnlocked && displayDate && <text x="0" y="-10" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(displayDate, `10px ${FONT}`)}</text>}
+            {isUnlocked && ageText && <text x="0" y="3" textAnchor="middle" className="tree-sub circular-tree-sub">{truncate(ageText, `10px ${FONT}`)}</text>}
           </>
         ) : (
           <>
