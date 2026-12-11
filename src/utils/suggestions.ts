@@ -129,6 +129,7 @@ export async function sendSuggestion(s: Suggestion, persons: Person[]): Promise<
       return data.applied ? 'sheet' : 'mail';
     } catch (err) {
       console.error('Google Sheet injoignable, envoi par mail :', err);
+      if (s.photoData) throw new Error('La photo n’a pas pu être transférée vers Drive. Réessayez ; elle ne sera pas jointe automatiquement au mail.');
     }
   }
 
