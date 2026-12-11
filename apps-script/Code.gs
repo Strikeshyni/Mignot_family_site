@@ -228,7 +228,7 @@ function apply(data) {
 const PRIVATE_PHOTO_FOLDER_ID = '1RZbysn7lNvh7GbcQYvfZJ0WeALR4-pRp';
 
 function personIdFromPhotoName(name) {
-  const match = String(name).match(/(?:^|[^A-Z0-9])(ID-\\d+)(?=[^A-Z0-9]|$)/i);
+  const match = String(name).match(/(?:^|[^A-Z0-9])(ID-\d+)(?=[^A-Z0-9]|$)/i);
   return match ? match[1].toUpperCase() : '';
 }
 
@@ -238,7 +238,7 @@ function readPrivatePhotoManifest() {
   const manifest = {};
   while (files.hasNext()) {
     const file = files.next();
-    if (!/\\.(jpe?g|png|webp)$/i.test(file.getName())) continue;
+    if (!/\.(jpe?g|png|webp)$/i.test(file.getName())) continue;
     const id = personIdFromPhotoName(file.getName());
     if (!id) continue;
     const updatedAt = file.getLastUpdated().getTime();
@@ -251,14 +251,14 @@ function readPrivatePhotos(ids) {
   const wanted = {};
   (ids || []).forEach(function (id) {
     const normalized = String(id || '').toUpperCase();
-    if (/^ID-\\d+$/.test(normalized)) wanted[normalized] = true;
+    if (/^ID-\d+$/.test(normalized)) wanted[normalized] = true;
   });
   const folder = DriveApp.getFolderById(PRIVATE_PHOTO_FOLDER_ID);
   const files = folder.getFiles();
   const selected = {};
   while (files.hasNext()) {
     const file = files.next();
-    if (!/\\.(jpe?g|png|webp)$/i.test(file.getName())) continue;
+    if (!/\.(jpe?g|png|webp)$/i.test(file.getName())) continue;
     const id = personIdFromPhotoName(file.getName());
     if (!wanted[id]) continue;
     const updatedAt = file.getLastUpdated().getTime();
@@ -268,7 +268,7 @@ function readPrivatePhotos(ids) {
   Object.keys(selected).forEach(function (id) {
     const blob = selected[id].file.getBlob();
     const mime = blob.getContentType();
-    if (/^image\\/(jpeg|png|webp)$/i.test(mime)) {
+    if (/^image\/(jpeg|png|webp)$/i.test(mime)) {
       photos[id] = 'data:' + mime + ';base64,' + Utilities.base64Encode(blob.getBytes());
     }
   });
@@ -282,7 +282,7 @@ function savePrivatePhoto(dataUrl, prenom, nom, personId) {
   const mime = match[1].toLowerCase();
   const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
   const normalizedId = String(personId || '').toUpperCase();
-  if (!/^ID-\\d+$/.test(normalizedId)) throw new Error('Identifiant de personne invalide pour la photo.');
+  if (!/^ID-\d+$/.test(normalizedId)) throw new Error('Identifiant de personne invalide pour la photo.');
   const filename = normalizedId + '.' + ext;
   const folder = DriveApp.getFolderById(PRIVATE_PHOTO_FOLDER_ID);
   const oldFiles = folder.getFiles();
