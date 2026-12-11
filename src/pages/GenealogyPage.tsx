@@ -819,25 +819,44 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       const a = activeLayout.get(couple.id1);
       const b = activeLayout.get(couple.id2);
       if (!a || !b) return;
-      const unionY = viewMode === 'tree' ? a.level * 168 + 47 : (a.y + b.y) / 2;
-      // En circulaire, le trait reste horizontal et rejoint le bord de chaque
-      // cercle (au lieu de partir des centres ou d'utiliser la hauteur de a).
-      const circularOffset = Math.min(NODE_RADIUS, Math.abs(unionY - a.y));
-      const circularOffsetB = Math.min(NODE_RADIUS, Math.abs(unionY - b.y));
-      const circularEdgeA = Math.sqrt(Math.max(0, NODE_RADIUS ** 2 - circularOffset ** 2));
-      const circularEdgeB = Math.sqrt(Math.max(0, NODE_RADIUS ** 2 - circularOffsetB ** 2));
-      const aIsLeft = a.x <= b.x;
-      const circularX1 = a.x + (aIsLeft ? circularEdgeA : -circularEdgeA);
-      const circularX2 = b.x + (aIsLeft ? -circularEdgeB : circularEdgeB);
-      paths.push(
-        <line
-          key={`couple-${couple.unionKey}`}
-          x1={viewMode === 'tree' ? Math.min(a.x, b.x) + CARD_WIDTH / 2 : circularX1} y1={unionY}
-          x2={viewMode === 'tree' ? Math.max(a.x, b.x) - CARD_WIDTH / 2 : circularX2} y2={unionY}
-          className="tree-union-line"
-          strokeDasharray={couple.isDivorced ? '6,6' : 'none'}
-        />
-      );
+      if (viewMode === 'circular') {
+        // Les conjoints sont disposés côte à côte sur un anneau : leur liaison
+        // suit donc l'arc de cet anneau plutôt qu'une corde horizontale.
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const distance = Math.hypot(dx, dy) || 1;
+        const startX = a.x + (dx / distance) * NODE_RADIUS;
+        const startY = a.y + (dy / distance) * NODE_RADIUS;
+        const endX = b.x - (dx / distance) * NODE_RADIUS;
+        const endY = b.y - (dy / distance) * NODE_RADIUS;
+        const startAngle = Math.atan2(startY, startX);
+        const endAngle = Math.atan2(endY, endX);
+        let angleDelta = endAngle - startAngle;
+        while (angleDelta > Math.PI) angleDelta -= Math.PI * 2;
+        while (angleDelta < -Math.PI) angleDelta += Math.PI * 2;
+        const sweep = angleDelta >= 0 ? 1 : 0;
+        const arcRadius = (Math.hypot(startX, startY) + Math.hypot(endX, endY)) / 2;
+        paths.push(
+          <path
+            key={`couple-${couple.unionKey}`}
+            d={`M ${startX} ${startY} A ${arcRadius} ${arcRadius} 0 0 ${sweep} ${endX} ${endY}`}
+            className="tree-union-line"
+            fill="none"
+            strokeDasharray={couple.isDivorced ? '6,6' : 'none'}
+          />
+        );
+      } else {
+        const unionY = a.level * 168 + 47;
+        paths.push(
+          <line
+            key={`couple-${couple.unionKey}`}
+            x1={Math.min(a.x, b.x) + CARD_WIDTH / 2} y1={unionY}
+            x2={Math.max(a.x, b.x) - CARD_WIDTH / 2} y2={unionY}
+            className="tree-union-line"
+            strokeDasharray={couple.isDivorced ? '6,6' : 'none'}
+          />
+        );
+      }
       if (viewMode === 'tree') {
         paths.push(<circle key={`couple-dot-${couple.unionKey}`} cx={(a.x + b.x) / 2} cy={unionY} r={5} fill={couple.isDivorced ? '#a3827e' : '#7a2035'} />);
       }
