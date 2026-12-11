@@ -330,19 +330,21 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         groups.get(key)!.push(person);
       });
 
+      const assigned = new Set<string>();
       const familyGroups = Array.from(groups.entries()).map(([key, people]) => {
-        const remaining = new Map(people.map(person => [person.id, person]));
         const blocks: Person[][] = [];
         people.forEach(person => {
-          if (!remaining.has(person.id)) return;
-          const spouse = person.conjoint ? remaining.get(person.conjoint) : undefined;
-          if (spouse && spouse.id !== person.id) {
+          if (assigned.has(person.id)) return;
+          const spouse = person.conjoint
+            ? members.find(candidate => candidate.id === person.conjoint)
+            : undefined;
+          if (spouse && spouse.id !== person.id && !assigned.has(spouse.id)) {
             blocks.push([person, spouse].sort((a, b) => a.id.localeCompare(b.id)));
-            remaining.delete(spouse.id);
+            assigned.add(spouse.id);
           } else {
             blocks.push([person]);
           }
-          remaining.delete(person.id);
+          assigned.add(person.id);
         });
         blocks.sort((a, b) => a[0].id.localeCompare(b[0].id));
         const units = blocks.reduce((sum, block) => sum + (block.length === 2 ? 1.55 : 1), 0);
@@ -358,7 +360,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
             )
           : 0;
         return { key, blocks, units, targetAngle };
-      });
+      }).filter(group => group.blocks.length > 0);
 
       // Les groupes d'une même fratrie restent compacts ; chaque famille de cousins
       // reçoit un intervalle supplémentaire. L'ordre suit autant que possible l'angle des parents.
