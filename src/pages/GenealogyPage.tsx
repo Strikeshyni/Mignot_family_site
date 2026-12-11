@@ -555,6 +555,17 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   // --- DESSIN DES LIENS (Couples sans enfants + Divorces) ---
   const links = useMemo(() => {
     const paths: React.ReactNode[] = [];
+    // Cercles guides : chaque anneau matérialise une génération.
+    const rings = new Map<number, number[]>();
+    radialLayout.forEach(point => {
+      if (point.level === 0) return;
+      if (!rings.has(point.level)) rings.set(point.level, []);
+      rings.get(point.level)!.push(Math.hypot(point.x, point.y));
+    });
+    rings.forEach((radii, level) => {
+      const radius = radii.reduce((sum, value) => sum + value, 0) / radii.length;
+      paths.push(<circle key={`generation-ring-${level}`} cx="0" cy="0" r={radius} className="tree-generation-ring" />);
+    });
     // Traits de couple
     layout.couples.forEach(couple => {
       const a = radialLayout.get(couple.id1);
