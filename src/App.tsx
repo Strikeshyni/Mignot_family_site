@@ -21,12 +21,12 @@ export default function App() {
 
   const refreshTree = useCallback(async () => {
     const data = await loadGenealogy();
-    setPersons(data.persons);
     setIsUnlocked(data.unlocked);
     if (data.unlocked) {
       try { setFamilyPhotos(await loadFamilyPhotos()); }
       catch (error) { console.error('Chargement des photos Drive impossible :', error); setFamilyPhotos({}); }
     } else clearFamilyPhotos();
+    setPersons(data.persons);
     return data;
   }, []);
 
