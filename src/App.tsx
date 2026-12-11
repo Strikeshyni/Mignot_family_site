@@ -74,7 +74,6 @@ export default function App() {
       <main className="welcome-screen">
         <section className="welcome-card">
           <div className="welcome-tree" aria-hidden="true">🌳</div>
-          <p className="welcome-eyebrow">HISTOIRE &amp; TRANSMISSION</p>
           <h1>Généalogie de la famille<br />Mignot</h1>
           <p className="welcome-subtitle">Louis Léon &amp; Marie-Josephe Mignot</p>
           <form className="welcome-form" onSubmit={submitCode}>
