@@ -309,33 +309,93 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   }, [persons, personMap]);
 
 
-  // --- DISPOSITION RADIALE : les fratries sont regroupées, les cousins séparés ---
+  // --- DISPOSITION RADIALE : ancêtres au centre, puis alternance conjoints / descendants ---
   const radialLayout = useMemo(() => {
     const positions = new Map<string, { x: number; y: number; level: number }>();
-    const levels = new Map<number, Person[]>();
     const personById = new Map(persons.map(person => [person.id, person]));
-    persons.forEach(person => {
-      const level = layout.levelMap.get(person.id) ?? 0;
-      if (!levels.has(level)) levels.set(level, []);
-      levels.get(level)!.push(person);
+    const parentIdsOf = (person: Person) =>
+      [person.mere, person.pere].filter((id): id is string => Boolean(id && personById.has(id)));
+
+    // La génération est déterminée par la filiation biologique, pas par l'unité
+    // de couple : un conjoint extérieur à la famille ne crée pas une génération.
+    const depthById = new Map<string, number>();
+    const getDepth = (person: Person, visiting = new Set<string>()): number => {
+      const known = depthById.get(person.id);
+      if (known !== undefined) return known;
+      if (visiting.has(person.id)) return 0; // protège des filiations cycliques
+      const parents = parentIdsOf(person);
+      if (!parents.length) {
+        depthById.set(person.id, 0);
+        return 0;
+      }
+      const nextVisiting = new Set(visiting);
+      nextVisiting.add(person.id);
+      const depth = 1 + Math.max(...parents.map(id => {
+        const parent = personById.get(id)!;
+        return getDepth(parent, nextVisiting);
+      }));
+      depthById.set(person.id, depth);
+      return depth;
+    };
+    persons.forEach(person => getDepth(person));
+
+    const maxDepth = Math.max(0, ...depthById.values());
+    const nodeGap = NODE_DIAMETER + 28;
+    const familyGap = 24;
+    let previousGenerationRadius = 0;
+
+    // Les ancêtres fondateurs restent au centre, côte à côte : aucun anneau
+    // n'est créé pour eux.
+    const ancestors = persons.filter(person => depthById.get(person.id) === 0);
+    const ancestorUnits: Person[][] = [];
+    const ancestorAssigned = new Set<string>();
+    ancestors.forEach(person => {
+      if (ancestorAssigned.has(person.id)) return;
+      const spouse = person.conjoint ? personById.get(person.conjoint) : undefined;
+      if (spouse && depthById.get(spouse.id) === 0 && !ancestorAssigned.has(spouse.id)) {
+        ancestorUnits.push([person, spouse]);
+        ancestorAssigned.add(spouse.id);
+      } else {
+        ancestorUnits.push([person]);
+      }
+      ancestorAssigned.add(person.id);
+    });
+    const ancestorWidth = ancestorUnits.reduce((sum, unit) =>
+      sum + (unit.length === 2 ? NODE_DIAMETER * 2 + SPOUSE_GAP : NODE_DIAMETER), 0)
+      + Math.max(0, ancestorUnits.length - 1) * familyGap;
+    let ancestorCursor = -ancestorWidth / 2;
+    ancestorUnits.forEach(unit => {
+      const width = unit.length === 2 ? NODE_DIAMETER * 2 + SPOUSE_GAP : NODE_DIAMETER;
+      const centerX = ancestorCursor + width / 2;
+      unit.forEach((person, index) => {
+        const x = unit.length === 2
+          ? centerX + (index === 0 ? -(SPOUSE_GAP + NODE_DIAMETER) / 2 : (SPOUSE_GAP + NODE_DIAMETER) / 2)
+          : centerX;
+        positions.set(person.id, { x, y: 0, level: 0 });
+      });
+      ancestorCursor += width + familyGap;
     });
 
-    let previousRingRadius = 0;
-    Array.from(levels.keys()).sort((a, b) => a - b).forEach(level => {
-      const members = levels.get(level) || [];
-      const siblingMap = new Map<string, Person[]>();
+    for (let depth = 1; depth <= maxDepth; depth++) {
+      const generation = persons.filter(person => depthById.get(person.id) === depth);
       const spouseIds = new Set<string>();
-      members.forEach(person => {
+      generation.forEach(person => {
         const spouse = person.conjoint ? personById.get(person.conjoint) : undefined;
         if (!spouse || spouse.id === person.id) return;
-        const ownParents = [person.mere, person.pere].filter(Boolean).sort().join('::');
-        const spouseParents = [spouse.mere, spouse.pere].filter(Boolean).sort().join('::');
-        if (ownParents !== spouseParents) spouseIds.add(spouse.id);
+        const ownParents = parentIdsOf(person).sort().join("::");
+        const spouseParents = parentIdsOf(spouse).sort().join("::");
+        if (ownParents !== spouseParents && depthById.get(spouse.id) !== undefined
+          && depthById.get(spouse.id)! <= depth) {
+          spouseIds.add(spouse.id);
+        }
       });
-      members.forEach(person => {
+
+      // Les personnes biologiquement issues de la génération sont regroupées
+      // par fratrie. Les conjoints extérieurs sont réservés à l'anneau précédent.
+      const siblingMap = new Map<string, Person[]>();
+      generation.forEach(person => {
         if (spouseIds.has(person.id)) return;
-        const parentIds = [person.mere, person.pere].filter((id): id is string => Boolean(id)).sort();
-        const key = parentIds.length ? parentIds.join('::') : `root::${person.id}`;
+        const key = parentIdsOf(person).sort().join("::") || `root::${person.id}`;
         if (!siblingMap.has(key)) siblingMap.set(key, []);
         siblingMap.get(key)!.push(person);
       });
@@ -346,42 +406,31 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         [...siblings].sort((a, b) => a.id.localeCompare(b.id)).forEach(person => {
           if (assigned.has(person.id)) return;
           const spouse = person.conjoint ? personById.get(person.conjoint) : undefined;
-          const spouseParents = spouse
-            ? [spouse.mere, spouse.pere].filter(Boolean).sort().join('::')
-            : '';
-          const thisParents = [person.mere, person.pere].filter(Boolean).sort().join('::');
-          if (spouse && spouse.id !== person.id && !assigned.has(spouse.id)
-            && spouseParents === thisParents && (layout.levelMap.get(spouse.id) ?? 0) === level) {
+          const sameParents = spouse
+            && parentIdsOf(spouse).sort().join("::") === parentIdsOf(person).sort().join("::");
+          if (spouse && sameParents && depthById.get(spouse.id) === depth && !assigned.has(spouse.id)) {
             blocks.push([person, spouse]);
-            assigned.add(person.id);
             assigned.add(spouse.id);
           } else {
             blocks.push([person]);
-            assigned.add(person.id);
           }
+          assigned.add(person.id);
         });
         const widths = blocks.map(block => block.length === 2
-          ? NODE_DIAMETER * 2 + SPOUSE_GAP
-          : NODE_DIAMETER);
+          ? NODE_DIAMETER * 2 + SPOUSE_GAP : NODE_DIAMETER);
         const width = widths.reduce((sum, value) => sum + value, 0)
           + Math.max(0, blocks.length - 1) * 12;
-        const parentPoints = siblings
-          .flatMap(person => [person.mere, person.pere])
-          .filter((id): id is string => Boolean(id))
+        const parentPoints = siblings.flatMap(person => parentIdsOf(person))
           .map(id => positions.get(id))
           .filter((point): point is { x: number; y: number; level: number } => Boolean(point));
-        const targetAngle = parentPoints.length
-          ? Math.atan2(
-              parentPoints.reduce((sum, point) => sum + point.y, 0) / parentPoints.length,
-              parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length,
-            )
-          : Number.NaN;
-        return { key, blocks, widths, width, targetAngle };
+        const angleX = parentPoints.reduce((sum, point) =>
+          sum + point.x / (Math.hypot(point.x, point.y) || 1), 0);
+        const angleY = parentPoints.reduce((sum, point) =>
+          sum + point.y / (Math.hypot(point.x, point.y) || 1), 0);
+        const targetAngle = parentPoints.length ? Math.atan2(angleY, angleX) : Number.NaN;
+        return { key, siblings, blocks, widths, width, targetAngle };
       });
 
-      // L'ordre suit l'angle des parents quand il existe. On ne calcule jamais
-      // de rayon à partir d'écarts angulaires : deux familles proches ne peuvent
-      // donc plus provoquer un anneau gigantesque.
       familyGroups.sort((a, b) => {
         if (Number.isFinite(a.targetAngle) && Number.isFinite(b.targetAngle)) {
           return a.targetAngle - b.targetAngle || a.key.localeCompare(b.key);
@@ -391,70 +440,75 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         return a.key.localeCompare(b.key);
       });
 
-      const familyGap = 18;
-      const radialGap = NODE_DIAMETER + 24;
       const totalArcWidth = familyGroups.reduce((sum, group) => sum + group.width, 0)
         + familyGap * familyGroups.length;
-      // La circonférence doit accueillir tous les blocs familiaux, avec une
-      // marge pour le diamètre réel des portraits.
-      const radiusForGeneration = (totalArcWidth * 1.15) / (2 * Math.PI);
-
-      // Les conjoints qui ne font pas partie de la fratrie occupent un anneau
-      // dédié entre la génération précédente et celle de leur partenaire.
-      // On dimensionne aussi cet anneau selon le nombre de conjoints afin
-      // qu'ils ne se retrouvent jamais tassés au centre.
+      const generationRadiusNeeded = (totalArcWidth * 1.18) / (2 * Math.PI);
       const spouseCount = spouseIds.size;
-      const hasSpouseRing = spouseCount > 0;
-      const spouseRingWidth = spouseCount * (NODE_DIAMETER + familyGap) * 1.15;
-      const radiusForSpouses = spouseRingWidth / (2 * Math.PI);
-      const minimumGenerationRadius = hasSpouseRing
-        ? Math.max(
-            previousRingRadius + radialGap * 2,
-            radiusForSpouses + radialGap,
-          )
-        : previousRingRadius + radialGap;
+      const spouseRadiusNeeded = spouseCount
+        ? (spouseCount * (NODE_DIAMETER + familyGap) * 1.18) / (2 * Math.PI)
+        : 0;
 
-      const radius = level === 0 && members.length === 1 && !hasSpouseRing
-        ? 0
-        : Math.max(120, minimumGenerationRadius, radiusForGeneration);
-      previousRingRadius = radius;
+      // Ordre strict des anneaux : conjoints de cette génération, puis
+      // descendants biologiques. Le cercle extérieur est dimensionné pour
+      // laisser assez de circonférence aux deux anneaux.
+      const spouseRadius = spouseCount
+        ? Math.max(previousGenerationRadius + nodeGap, spouseRadiusNeeded)
+        : previousGenerationRadius;
+      const generationRadius = Math.max(
+        previousGenerationRadius + (spouseCount ? nodeGap * 2 : nodeGap),
+        generationRadiusNeeded,
+        spouseCount ? spouseRadius + nodeGap : 0,
+      );
 
-      // Répartition régulière des familles sur l'anneau, proportionnelle à leur
-      // largeur réelle : aucun groupe ne peut recevoir un angle quasi nul.
+      // Répartit d'abord les familles sur le cercle des descendants, en gardant
+      // chaque fratrie groupée et orientée vers la position moyenne de ses parents.
       let angleCursor = -Math.PI / 2;
+      const partnerAngles = new Map<string, number>();
       familyGroups.forEach(group => {
-        const groupArc = (group.width + familyGap) / (radius || 1);
+        const groupArc = (group.width + familyGap) / generationRadius;
         const groupCenter = angleCursor + groupArc / 2;
         let consumed = 0;
         group.blocks.forEach((block, index) => {
           const blockWidth = group.widths[index];
-          const offset = -group.width / 2 + consumed + blockWidth / 2;
-          const centerAngle = groupCenter + offset / (radius || 1);
-          positions.set(block[0].id, {
-            x: Math.cos(centerAngle) * radius,
-            y: Math.sin(centerAngle) * radius,
-            level,
-          });
-          const spouse = block[0].conjoint ? personById.get(block[0].conjoint) : undefined;
-          if (spouse && spouse.id !== block[0].id && !positions.has(spouse.id)
-            && (layout.levelMap.get(spouse.id) ?? 0) === level) {
-            // Le rayon intérieur a été réservé dans le calcul de la
-            // génération : il reste donc à distance du centre et de l'anneau
-            // de la génération précédente.
-            const innerRadius = radius - radialGap;
-            positions.set(spouse.id, {
-              x: Math.cos(centerAngle) * innerRadius,
-              y: Math.sin(centerAngle) * innerRadius,
-              level,
+          const angle = groupCenter + (-group.width / 2 + consumed + blockWidth / 2) / generationRadius;
+          block.forEach((person, personIndex) => {
+            const xOffset = block.length === 2
+              ? (personIndex === 0 ? -(SPOUSE_GAP + NODE_DIAMETER) / 2 : (SPOUSE_GAP + NODE_DIAMETER) / 2)
+              : 0;
+            positions.set(person.id, {
+              x: Math.cos(angle) * generationRadius + Math.cos(angle + Math.PI / 2) * xOffset,
+              y: Math.sin(angle) * generationRadius + Math.sin(angle + Math.PI / 2) * xOffset,
+              level: depth,
             });
-          }
+            if (person.conjoint) partnerAngles.set(person.conjoint, angle);
+          });
           consumed += blockWidth + 12;
         });
         angleCursor += groupArc;
       });
-    });
+
+      // Anneau intermédiaire des conjoints : même direction que leur partenaire,
+      // afin que chaque couple reste aligné radialement.
+      spouseIds.forEach(spouseId => {
+        const spouse = personById.get(spouseId);
+        if (!spouse) return;
+        const partner = persons.find(person => person.conjoint === spouseId
+          && depthById.get(person.id) === depth && !spouseIds.has(person.id));
+        if (!partner) return;
+        const angle = partnerAngles.get(spouseId);
+        if (angle === undefined) return;
+        positions.set(spouseId, {
+          x: Math.cos(angle) * spouseRadius,
+          y: Math.sin(angle) * spouseRadius,
+          level: depth,
+        });
+      });
+
+      previousGenerationRadius = generationRadius;
+    }
+
     return positions;
-  }, [persons, layout]);
+  }, [persons]); 
 
   // --- VUE : centrage, zoom ---
   const moveTo = useCallback((t: Transform, smooth = true) => {
