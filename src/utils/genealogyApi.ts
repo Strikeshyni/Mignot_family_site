@@ -25,18 +25,18 @@ export async function unlockFamily(code: string): Promise<void> {
   if (!data.token) throw new Error('Le serveur n’a pas fourni de session.');
   sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ token: data.token, expiresAt: data.expiresAt || Date.now() + 6 * 60 * 60 * 1000 }));
 }
-export async function loadGenealogy(): Promise<Person[]> {
+export async function loadGenealogy(): Promise<{ persons: Person[]; unlocked: boolean }> {
   const session = readSession();
   const response = await fetch(`${API_URL}?action=tree${session ? `&token=${encodeURIComponent(session.token)}` : ''}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
   if (!response.ok) throw new Error(`Impossible de charger l’arbre (${response.status}).`);
   const data = await response.json() as ApiResponse;
   if (!data.success || !Array.isArray(data.persons)) throw new Error(data.message || 'Réponse de l’arbre invalide.');
-  return data.persons.map(p => ({
+  return { unlocked: data.access === 'family', persons: data.persons.map(p => ({
     id: p.id, prenom: p.prenom || '', nomNaissance: p.nomNaissance || '', autresPrenoms: p.autresPrenoms || '',
     dateNaissance: p.dateNaissance || '', jourMoisNaissance: p.jourMoisNaissance || '', dateDeces: p.dateDeces || '',
     jourMoisDeces: p.jourMoisDeces || '', mere: p.mere || '', pere: p.pere || '', conjoint: p.conjoint || '',
     sexe: p.sexe || '', maison: p.maison || '', divorced: Boolean(p.divorced), quizz: Boolean(p.quizz),
-  }));
+  })) };
 }
 export function getFamilyToken(): string | null { return readSession()?.token ?? null; }
 export function clearFamilySession(): void { sessionStorage.removeItem(TOKEN_KEY); }
