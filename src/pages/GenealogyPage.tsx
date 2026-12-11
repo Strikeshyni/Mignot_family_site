@@ -823,7 +823,8 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       paths.push(
         <line
           key={`couple-${couple.unionKey}`}
-          x1={a.x} y1={unionY} x2={b.x} y2={unionY}
+          x1={viewMode === 'tree' ? Math.min(a.x, b.x) + CARD_WIDTH / 2 : a.x} y1={unionY}
+          x2={viewMode === 'tree' ? Math.max(a.x, b.x) - CARD_WIDTH / 2 : b.x} y2={unionY}
           className="tree-union-line"
           strokeDasharray={couple.isDivorced ? '6,6' : 'none'}
         />
@@ -871,7 +872,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       <g
         key={p.id}
         data-pid={p.id}
-        transform={`translate(${point.x}, ${point.y}) scale(${Math.max(0.9, 1.12 - point.level * 0.035)})`}
+        transform={viewMode === 'tree' ? `translate(${point.x}, ${point.y})` : `translate(${point.x}, ${point.y}) scale(${Math.max(0.9, 1.12 - point.level * 0.035)})`}
         opacity={getOpacity(p.id)}
         className="tree-node circular-tree-node"
         tabIndex={0}
