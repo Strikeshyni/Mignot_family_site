@@ -19,7 +19,6 @@ interface Props {
 
 const FOCUS_DIMMED_OPACITY = 0.4;
 const CARD_WIDTH = 140; // dimensions utilisées par le calcul historique des unités familiales
-const CARD_HEIGHT = 94;
 const SPOUSE_GAP = 36;
 const UNIT_GAP = 36;
 const NODE_DIAMETER = 112;
@@ -51,20 +50,6 @@ function truncate(text: string, font: string): string {
   let t = text;
   while (t.length > 1 && measureCtx.measureText(`${t}…`).width > TEXT_WIDTH) t = t.slice(0, -1);
   return `${t.trimEnd()}…`;
-}
-
-// Répartit le nom sur une ou deux lignes ; "née …" passe de préférence à la ligne
-function wrapName(name: string, font: string): string[] {
-  const fits = (t: string) => truncate(t, font) === t;
-  if (fits(name)) return [name];
-  const nee = name.indexOf(' née ');
-  if (nee > 0) return [truncate(name.slice(0, nee), font), truncate(name.slice(nee + 1), font)];
-  const words = name.split(' ');
-  let i = 1;
-  while (i < words.length - 1 && fits(words.slice(0, i + 1).join(' '))) i++;
-  return [words.slice(0, i).join(' '), words.slice(i).join(' ')]
-    .filter(Boolean)
-    .map(line => truncate(line, font));
 }
 
 export default function GenealogyPage({ persons, isUnlocked }: Props) {
