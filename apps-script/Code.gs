@@ -242,7 +242,7 @@ function readPrivatePhotoManifest() {
     const id = personIdFromPhotoName(file.getName());
     if (!id) continue;
     const updatedAt = file.getLastUpdated().getTime();
-    const isThumb = /-thumb\\.(jpe?g|png|webp)$/i.test(file.getName());
+    const isThumb = /-thumb\.(jpe?g|png|webp)$/i.test(file.getName());
     if (!manifest[id] || isThumb || updatedAt > manifest[id]) manifest[id] = updatedAt;
   }
   return manifest;
@@ -263,7 +263,7 @@ function readPrivatePhotos(ids) {
     const id = personIdFromPhotoName(file.getName());
     if (!wanted[id]) continue;
     const updatedAt = file.getLastUpdated().getTime();
-    const isThumb = /-thumb\\.(jpe?g|png|webp)$/i.test(file.getName());
+    const isThumb = /-thumb\.(jpe?g|png|webp)$/i.test(file.getName());
     if (!selected[id] || isThumb || (!selected[id].isThumb && updatedAt > selected[id].updatedAt)) selected[id] = { file: file, updatedAt: updatedAt, isThumb: isThumb };
   }
   const photos = {};
@@ -279,7 +279,7 @@ function readPrivatePhotos(ids) {
 
 function savePrivatePhoto(dataUrl, thumbnailData, personId) {
   const normalizedId = String(personId || '').toUpperCase();
-  if (!/^ID-\\d+$/.test(normalizedId)) throw new Error('Identifiant de personne invalide pour la photo.');
+  if (!/^ID-\d+$/.test(normalizedId)) throw new Error('Identifiant de personne invalide pour la photo.');
   const folder = DriveApp.getFolderById(PRIVATE_PHOTO_FOLDER_ID);
   const oldFiles = folder.getFiles();
   while (oldFiles.hasNext()) {
@@ -288,7 +288,7 @@ function savePrivatePhoto(dataUrl, thumbnailData, personId) {
   }
 
   const saveImage = function (source, suffix) {
-    const match = String(source || '').match(/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
+    const match = String(source || '').match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
     if (!match) throw new Error('Format de photo non accepté.');
     if (match[2].length > 7 * 1024 * 1024) throw new Error('Photo trop volumineuse (maximum 5 Mo).');
     const mime = match[1].toLowerCase();
