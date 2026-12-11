@@ -757,75 +757,26 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         />
       );
     });
-    // Liens parents-enfants droits : un axe vise le milieu de chaque fratrie.
-    // Les conjoints sont inclus dans le calcul du milieu, mais ne reçoivent pas
-    // de lien de filiation avec leurs beaux-parents.
-    const siblingGroups = new Map<string, Person[]>();
+    // Chaque enfant est relié directement au milieu de la liaison de ses parents.
+    // Il n'y a plus de tronc commun ni de fourche intermédiaire.
     persons.forEach(child => {
-      const parentIds = [child.mere, child.pere]
-        .filter((id): id is string => Boolean(id) && personMap.has(id as string))
-        .sort();
-      if (!parentIds.length) return;
-      const key = parentIds.join('::');
-      if (!siblingGroups.has(key)) siblingGroups.set(key, []);
-      siblingGroups.get(key)!.push(child);
-    });
-
-    siblingGroups.forEach((siblings, groupKey) => {
-      const first = siblings[0];
-      const parentPoints = [first.mere, first.pere]
-        .filter((id): id is string => Boolean(id))
+      const parentPoints = [child.mere, child.pere]
+        .filter((id): id is string => Boolean(id && personMap.has(id)))
         .map(id => radialLayout.get(id))
         .filter((point): point is { x: number; y: number; level: number } => Boolean(point));
-      if (!parentPoints.length) return;
+      const childPoint = radialLayout.get(child.id);
+      if (!parentPoints.length || !childPoint) return;
 
-      const parentX = parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length;
-      const parentY = parentPoints.reduce((sum, point) => sum + point.y, 0) / parentPoints.length;
-
-      // Le milieu tient compte de chaque frère/sœur et de son conjoint.
-      const familyMembers = new Map<string, Person>();
-      siblings.forEach(sibling => {
-        familyMembers.set(sibling.id, sibling);
-        if (sibling.conjoint) {
-          const spouse = personMap.get(sibling.conjoint);
-          if (spouse && radialLayout.get(spouse.id)?.level === (radialLayout.get(sibling.id)?.level)) {
-            familyMembers.set(spouse.id, spouse);
-          }
-        }
-      });
-      const familyPoints = Array.from(familyMembers.keys())
-        .map(id => radialLayout.get(id))
-        .filter((point): point is { x: number; y: number; level: number } => Boolean(point));
-      if (!familyPoints.length) return;
-
-      // Moyenne angulaire : le point d'ancrage reste sur le cercle de la génération.
-      const angleX = familyPoints.reduce((sum, point) => sum + point.x / (Math.hypot(point.x, point.y) || 1), 0);
-      const angleY = familyPoints.reduce((sum, point) => sum + point.y / (Math.hypot(point.x, point.y) || 1), 0);
-      const anchorAngle = Math.atan2(angleY, angleX);
-      const anchorRadius = familyPoints.reduce((sum, point) => sum + Math.hypot(point.x, point.y), 0) / familyPoints.length;
-      const anchorX = Math.cos(anchorAngle) * anchorRadius;
-      const anchorY = Math.sin(anchorAngle) * anchorRadius;
+      const unionX = parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length;
+      const unionY = parentPoints.reduce((sum, point) => sum + point.y, 0) / parentPoints.length;
 
       paths.push(
         <line
-          key={`parent-group-${groupKey}`}
-          x1={parentX} y1={parentY} x2={anchorX} y2={anchorY}
+          key={`parent-child-${child.id}`}
+          x1={unionX} y1={unionY} x2={childPoint.x} y2={childPoint.y}
           className="tree-link"
         />
       );
-
-      // Branches droites entre l'axe central et chaque enfant biologique.
-      siblings.forEach(child => {
-        const point = radialLayout.get(child.id);
-        if (!point) return;
-        paths.push(
-          <line
-            key={`parent-child-${child.id}`}
-            x1={anchorX} y1={anchorY} x2={point.x} y2={point.y}
-            className="tree-link"
-          />
-        );
-      });
     });
     return paths;
   }, [persons, radialLayout, layout]);
