@@ -18,6 +18,10 @@ interface Props {
 }
 
 const FOCUS_DIMMED_OPACITY = 0.4;
+const CARD_WIDTH = 140; // dimensions utilisées par le calcul historique des unités familiales
+const CARD_HEIGHT = 94;
+const SPOUSE_GAP = 36;
+const UNIT_GAP = 36;
 const NODE_DIAMETER = 112;
 const NODE_RADIUS = NODE_DIAMETER / 2;
 const PHOTO_DIAMETER = 54;
