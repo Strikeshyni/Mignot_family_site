@@ -319,12 +319,13 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       levels.get(level)!.push(person);
     });
 
-    const sortedLevels = Array.from(levels.keys()).sort((a, b) => a - b);
-    sortedLevels.forEach(level => {
+    Array.from(levels.keys()).sort((a, b) => a - b).forEach(level => {
       const members = levels.get(level) || [];
       const groups = new Map<string, Person[]>();
       members.forEach(person => {
-        const parentIds = [person.mere, person.pere].filter((id): id is string => Boolean(id)).sort();
+        const parentIds = [person.mere, person.pere]
+          .filter((id): id is string => Boolean(id))
+          .sort();
         const key = parentIds.length ? parentIds.join('::') : `root::${person.id}`;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key)!.push(person);
@@ -358,37 +359,63 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
               parentPoints.reduce((sum, point) => sum + point.y, 0) / parentPoints.length,
               parentPoints.reduce((sum, point) => sum + point.x, 0) / parentPoints.length,
             )
-          : 0;
+          : Number.NaN;
         return { key, blocks, units, targetAngle };
       }).filter(group => group.blocks.length > 0);
 
-      // Les groupes d'une même fratrie restent compacts ; chaque famille de cousins
-      // reçoit un intervalle supplémentaire. L'ordre suit autant que possible l'angle des parents.
+      if (!familyGroups.length) return;
+      // Les familles sont placées sur le rayon qui passe par le milieu de leurs parents.
+      // Les familles sans parents connus sont réparties dans les espaces restants.
+      const anchored = familyGroups.filter(group => Number.isFinite(group.targetAngle))
+        .sort((a, b) => a.targetAngle - b.targetAngle);
+      const unanchored = familyGroups.filter(group => !Number.isFinite(group.targetAngle));
+      unanchored.forEach((group, index) => {
+        group.targetAngle = anchored.length
+          ? anchored[(index * Math.max(1, anchored.length)) / Math.max(1, unanchored.length) | 0].targetAngle + Math.PI / Math.max(2, anchored.length)
+          : -Math.PI / 2 + (2 * Math.PI * index) / Math.max(1, unanchored.length);
+      });
       familyGroups.sort((a, b) => a.targetAngle - b.targetAngle || a.key.localeCompare(b.key));
-      const totalUnits = familyGroups.reduce((sum, group) => sum + group.units + 1.8, 0);
-      const radius = level === 0 && members.length === 1
-        ? 0
-        : Math.max(145 + level * GENERATION_GAP, (totalUnits * (NODE_DIAMETER + 18)) / (2 * Math.PI));
-      const angularUnit = radius > 0 ? (NODE_DIAMETER + 18) / radius : 0;
-      let cursor = -Math.PI / 2 - (totalUnits * angularUnit) / 2;
+
+      const radiusBase = level === 0 && members.length === 1 ? 0 : 145 + level * GENERATION_GAP;
+      const linearGap = NODE_DIAMETER + 18;
+      const groupGap = NODE_DIAMETER * 0.9;
+      let radius = radiusBase;
+      if (radius > 0 && familyGroups.length > 1) {
+        // Agrandit le cercle si deux fratries sont trop proches angulairement,
+        // afin que leurs nœuds ne se chevauchent pas tout en gardant leur rayon parental.
+        familyGroups.forEach((group, index) => {
+          const next = familyGroups[(index + 1) % familyGroups.length];
+          let delta = next.targetAngle - group.targetAngle;
+          if (index === familyGroups.length - 1) delta += Math.PI * 2;
+          delta = Math.max(delta, 0.015);
+          const groupWidth = group.units * linearGap;
+          const nextWidth = next.units * linearGap;
+          radius = Math.max(radius, (groupWidth / 2 + nextWidth / 2 + groupGap) / delta);
+        });
+      }
 
       familyGroups.forEach(group => {
+        const totalWidth = group.units * linearGap;
+        let consumed = 0;
         group.blocks.forEach(block => {
           const blockUnits = block.length === 2 ? 1.55 : 1;
-          const blockWidth = blockUnits * angularUnit;
+          const blockOffset = -totalWidth / 2 + (consumed + blockUnits / 2) * linearGap;
+          const centerAngle = group.targetAngle + blockOffset / (radius || 1);
           if (block.length === 2) {
-            const separation = (NODE_DIAMETER + SPOUSE_GAP) / (2 * radius || 1);
+            const separation = (NODE_DIAMETER + SPOUSE_GAP) / (2 * (radius || 1));
             block.forEach((person, index) => {
-              const angle = cursor + blockWidth / 2 + (index === 0 ? -separation / 2 : separation / 2);
+              const angle = centerAngle + (index === 0 ? -separation / 2 : separation / 2);
               positions.set(person.id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, level });
             });
           } else {
-            const angle = cursor + blockWidth / 2;
-            positions.set(block[0].id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, level });
+            positions.set(block[0].id, {
+              x: Math.cos(centerAngle) * radius,
+              y: Math.sin(centerAngle) * radius,
+              level,
+            });
           }
-          cursor += blockWidth;
+          consumed += blockUnits;
         });
-        cursor += 1.8 * angularUnit;
       });
     });
     return positions;
