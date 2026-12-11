@@ -6,7 +6,9 @@ import {
   getFormattedDateAndAge,
   getPhotoUrl,
   FALLBACK_SILHOUETTE,
+  setFamilyPhotos,
 } from '../utils/helper';
+import { hasFamilyPhoto, loadFamilyPhotos } from '../utils/genealogyApi';
 import '../styles/GenealogyPage.css';
 import SuggestionForm from '../components/SuggestionForm';
 
@@ -71,6 +73,8 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const [search, setSearch] = useState('');
   // null : formulaire fermé ; '' : ouvert sans personne ; sinon l'ID présélectionné
   const [suggestionFor, setSuggestionFor] = useState<string | null>(null);
+  const [photoVersion, setPhotoVersion] = useState(0);
+  const requestedPhotoIds = useRef(new Set<string>());
 
   const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, scale: 0.8 });
   const [animate, setAnimate] = useState(false);
@@ -80,6 +84,33 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef({ cx: 0, cy: 0, dist: 0, start: transform, moved: false, tapId: '' });
 
+  useEffect(() => {
+    const refresh = () => setPhotoVersion(v => v + 1);
+    window.addEventListener('family-photos-updated', refresh);
+    window.addEventListener('family-photo-manifest-ready', refresh);
+    return () => { window.removeEventListener('family-photos-updated', refresh); window.removeEventListener('family-photo-manifest-ready', refresh); };
+  }, []);
+
+  useEffect(() => {
+    if (!isUnlocked || !('IntersectionObserver' in window)) return;
+    const elements = Array.from(containerRef.current?.querySelectorAll('[data-photo-id]') || []);
+    const observer = new IntersectionObserver(entries => {
+      const ids = entries.filter(entry => entry.isIntersecting).map(entry => (entry.target as Element).getAttribute('data-photo-id') || '').filter(id => id && hasFamilyPhoto(id) && !requestedPhotoIds.current.has(id));
+      if (!ids.length) return;
+      ids.forEach(id => requestedPhotoIds.current.add(id));
+      void loadFamilyPhotos(ids).then(setFamilyPhotos).catch(error => { ids.forEach(id => requestedPhotoIds.current.delete(id)); console.error('Chargement différé des photos impossible :', error); });
+    }, { root: containerRef.current, rootMargin: '180px' });
+    elements.forEach(element => observer.observe(element));
+    return () => observer.disconnect();
+  }, [persons, isUnlocked, photoVersion]);
+
+  useEffect(() => {
+    if (!isUnlocked || !selectedPerson) return;
+    const ids = [selectedPerson.id, selectedPerson.conjoint, selectedPerson.mere, selectedPerson.pere, ...persons.filter(p => p.mere === selectedPerson.id || p.pere === selectedPerson.id).map(p => p.id)].filter(id => id && hasFamilyPhoto(id) && !requestedPhotoIds.current.has(id));
+    if (!ids.length) return;
+    ids.forEach(id => requestedPhotoIds.current.add(id));
+    void loadFamilyPhotos(ids).then(setFamilyPhotos).catch(error => { ids.forEach(id => requestedPhotoIds.current.delete(id)); console.error('Chargement des photos de la fiche impossible :', error); });
+  }, [selectedPerson, persons, isUnlocked, photoVersion]);
   const personMap = useMemo(() => new Map(persons.map(p => [p.id, p])), [persons]);
   
 
@@ -575,7 +606,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
         <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx={12} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 3.5 : 1.5} />
         <clipPath id={`clip-${p.id}`}><circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} /></clipPath>
         <circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} fill="#e5dacb" />
-        <image href={getPhotoUrl(p.id)} x={CARD_WIDTH / 2 - PHOTO_RADIUS} y={-PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
+        <image data-photo-id={p.id} href={getPhotoUrl(p.id)} x={CARD_WIDTH / 2 - PHOTO_RADIUS} y={-PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
         <circle cx={CARD_WIDTH / 2} cy={0} r={PHOTO_RADIUS} fill="none" stroke={isSelected ? '#7a2035' : stroke} strokeWidth={2} />
         {/* Texte SVG : foreignObject est mal placé sur certains navigateurs (Safari iPhone) */}
         {lines.map((line, i) => {
@@ -586,7 +617,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       </g>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [persons, layout, selectedPerson, closeFamily, isUnlocked]);
+  }), [persons, layout, selectedPerson, closeFamily, isUnlocked, photoVersion]);
 
   const query = normalize(search.trim());
   const results = query
@@ -704,7 +735,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
               <div className="detail-panel-inner" key={selectedPerson.id}>
                 <div className="detail-head">
                   <div className="detail-photo-wrap">
-                    <img className="detail-photo" src={getPhotoUrl(selectedPerson.id)} alt={getDisplayName(selectedPerson)} onError={onPhotoError} />
+                    <img className="detail-photo" src={getPhotoUrl(selectedPerson.id)} alt={getDisplayName(selectedPerson)} loading="lazy" decoding="async" onError={onPhotoError} />
                   </div>
                   <div>
                     <h3>{getDisplayName(selectedPerson)}</h3>
@@ -718,7 +749,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
                     <div className="relative-chips">
                       {group.people.map(r => (
                         <button key={r.id} className="relative-chip" onClick={() => select(r)}>
-                          <img src={getPhotoUrl(r.id)} alt="" onError={onPhotoError} />
+                          <img src={getPhotoUrl(r.id)} alt="" loading="lazy" decoding="async" onError={onPhotoError} />
                           {getDisplayName(r)}
                         </button>
                       ))}

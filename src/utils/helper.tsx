@@ -134,11 +134,13 @@ export function getFormattedDateAndAge(p: Person): { displayDate: string; ageTex
 let familyPhotos: Record<string, string> = {};
 
 export function setFamilyPhotos(photos: Record<string, string>): void {
-  familyPhotos = photos;
+  familyPhotos = { ...familyPhotos, ...photos };
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('family-photos-updated'));
 }
 
 export function clearFamilyPhotos(): void {
   familyPhotos = {};
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('family-photos-updated'));
 }
 
 export function getPhotoUrl(id: string): string {

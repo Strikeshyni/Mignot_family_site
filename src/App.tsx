@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import './App.css';
 import GenealogyPage from './pages/GenealogyPage';
 import GamesPage from './pages/GamesPage';
-import { clearFamilySession, loadFamilyPhotos, loadGenealogy, unlockFamily } from './utils/genealogyApi';
-import { clearFamilyPhotos, setFamilyPhotos } from './utils/helper';
+import { clearFamilySession, clearFamilyPhotoCache, prepareFamilyPhotoManifest, loadGenealogy, unlockFamily } from './utils/genealogyApi';
+import { clearFamilyPhotos } from './utils/helper';
 import type { Person } from './types/types';
 
 type Page = 'genealogie' | 'jeux';
@@ -23,9 +23,10 @@ export default function App() {
     const data = await loadGenealogy();
     setIsUnlocked(data.unlocked);
     if (data.unlocked) {
-      try { setFamilyPhotos(await loadFamilyPhotos()); }
-      catch (error) { console.error('Chargement des photos Drive impossible :', error); setFamilyPhotos({}); }
-    } else clearFamilyPhotos();
+      clearFamilyPhotos();
+      // Les métadonnées sont récupérées en arrière-plan ; les images seront chargées à la demande.
+      void prepareFamilyPhotoManifest().catch(error => console.error('Index des photos Drive indisponible :', error));
+    } else { clearFamilyPhotos(); void clearFamilyPhotoCache(); }
     setPersons(data.persons);
     return data;
   }, []);
