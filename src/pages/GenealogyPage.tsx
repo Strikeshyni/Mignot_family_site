@@ -86,7 +86,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   const getDisplayName = (p: Person): string => {
     if (!p) return '';
     if (!isUnlocked) return p.prenom;
-    const isFemale = p.sexe?.toUpperCase() === 'F';
+    const isFemale = isUnlocked && p.sexe?.toUpperCase() === 'F';
     const spouse = p.conjoint ? personMap.get(p.conjoint) : undefined;
     const isDivorced = p.divorced;
 
