@@ -19,7 +19,7 @@ export default function PersonPicker({ label, persons, all, value, onChange }: P
   const spouseName = (p: Person) => all.find(o => o.id === p.conjoint)?.nomNaissance ?? '';
   const results = words.length
     ? persons
-        .filter(p => words.every(w => normalize(`${p.prenom} ${p.autresPrenoms} ${p.nomNaissance} ${spouseName(p)}`).includes(w)))
+        .filter(p => words.every(w => normalize(`${p.id} ${p.prenom} ${p.autresPrenoms} ${p.nomNaissance} ${spouseName(p)}`).includes(w)))
         .slice(0, 6)
     : [];
 
@@ -28,7 +28,7 @@ export default function PersonPicker({ label, persons, all, value, onChange }: P
     onChange(id);
   };
 
-  const describe = (p: Person) => `${getFormattedName(p)}${p.dateNaissance ? ` (${p.dateNaissance})` : ''}`;
+  const describe = (p: Person) => `${getFormattedName(p) || p.id}${p.dateNaissance ? ` (${p.dateNaissance})` : ''}`;
 
   return (
     <div className="person-picker">
@@ -42,7 +42,7 @@ export default function PersonPicker({ label, persons, all, value, onChange }: P
         <>
           <input
             type="search"
-            placeholder="Taper un prénom ou un nom…"
+            placeholder="Taper un prénom, un nom ou un ID…"
             aria-label={label}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
