@@ -168,9 +168,10 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
     const before = person ? toCsvRecord(person) : null;
 
     let problem = '';
-    if (!record.prenom) problem = 'Le prénom est obligatoire.';
-    else if (!record.sexe) problem = 'Indiquez le sexe.';
-    else problem = dateError(form.naissance, 'Naissance') || dateError(form.deces, 'Décès');
+    const photoOnlyUpdate = mode === 'modification' && !!photoFile && !!person && !message.trim() && JSON.stringify(before) === JSON.stringify(record);
+    if (!record.prenom && !photoOnlyUpdate) problem = 'Le prénom est obligatoire.';
+    else if (!record.sexe && !photoOnlyUpdate) problem = 'Indiquez le sexe.';
+    else if (!photoOnlyUpdate) problem = dateError(form.naissance, 'Naissance') || dateError(form.deces, 'Décès');
     const { naissance: n, deces: d } = form;
     const stamp = (x: DateParts) => `${x.annee}${(x.mois || '00').padStart(2, '0')}${(x.jour || '00').padStart(2, '0')}`;
     if (!problem && n.annee && d.annee && (d.annee < n.annee || (d.annee === n.annee && n.mois && d.mois && stamp(d) < stamp(n)))) {
@@ -291,7 +292,7 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
                 <label>Photo (facultatif)
                   <input type="file" accept="image/jpeg,image/png,image/webp"
                     onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)} />
-                  <small>JPG, PNG ou WebP. La photo sera privée et réservée aux membres ayant le code familial. Une nouvelle photo remplace l’ancienne.</small>
+                  <small>JPG, PNG ou WebP. La photo sera privée et réservée aux membres ayant le code familial. Une nouvelle photo remplace l’ancienne. Pour une personne existante, la photo peut être ajoutée même si son prénom ou son nom manque.</small>
                 </label>
 
                 <h3>Liens familiaux</h3>
