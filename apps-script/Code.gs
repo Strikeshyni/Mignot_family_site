@@ -59,6 +59,20 @@ function doPost(e) {
       return reply({ success: true, token: token, expiresAt: Date.now() + SESSION_TTL_SECONDS * 1000 });
     }
 
+    if (data.action === 'photoAccess') {
+      if (!validSession(data.token)) throw new Error('Session familiale invalide ou expirée.');
+      const secret = PropertiesService.getScriptProperties().getProperty('PHOTO_JWT_SECRET');
+      if (!secret || secret.length < 32) throw new Error('PHOTO_JWT_SECRET doit être configuré (32 caractères minimum).');
+      const header = base64UrlJson({ alg: 'HS256', typ: 'JWT' });
+      const expiresAt = Math.floor(Date.now() / 1000) + 900;
+      const payload = base64UrlJson({ sub: 'family', exp: expiresAt, iat: Math.floor(Date.now() / 1000) });
+      const unsigned = header + '.' + payload;
+      const signature = Utilities.base64EncodeWebSafe(
+        Utilities.computeHmacSha256Signature(unsigned, secret)
+      ).replace(/=+$/, '');
+      return reply({ success: true, photoToken: unsigned + '.' + signature, photoTokenExpiresAt: expiresAt * 1000 });
+    }
+
     if (data.action === 'photoManifest') {
       if (!validSession(data.token)) throw new Error('Accès réservé à la famille.');
       return reply({ success: true, manifest: readPrivatePhotoManifest() });
@@ -92,7 +106,7 @@ function doPost(e) {
       MailApp.sendEmail(EMAIL, String(data.subject).slice(0, 200),
         result.note + (photoSaved ? '\nPhoto Drive enregistrée.' : '') + '\n\n' + String(data.body).slice(0, 5000));
     } catch (mailError) { emailSent = false; }
-    return reply({ success: true, applied: result.applied || photoSaved, photoSaved: photoSaved, emailSent: emailSent });
+    return reply({ success: true, applied: result.applied || photoSaved, photoSaved: photoSaved, personId: result.personId || (data.personne && data.personne.id) || '', emailSent: emailSent });
   } catch (err) {
     return reply({ success: false, message: err.message });
   } finally {
@@ -299,4 +313,9 @@ function savePrivatePhoto(dataUrl, thumbnailData, personId) {
 
   saveImage(dataUrl, '');
   if (thumbnailData) saveImage(thumbnailData, '-thumb');
+}
+
+
+function base64UrlJson(value) {
+  return Utilities.base64EncodeWebSafe(JSON.stringify(value)).replace(/=+$/, '');
 }
