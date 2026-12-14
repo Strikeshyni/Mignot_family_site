@@ -52,7 +52,7 @@ async function verifyPhotoToken(request, env) {
 }
 
 function validPersonId(value) {
-  return /^ID-\\d{1,8}$/i.test(value || '');
+  return /^ID-\d{1,8}$/i.test(value || '');
 }
 
 export default {
@@ -69,7 +69,7 @@ export default {
       do {
         const page = await env.PHOTOS.list({ prefix: PHOTO_PREFIX, cursor, limit: 1000 });
         for (const object of page.objects) {
-          const match = object.key.match(/^family\\/photos\\/(ID-\\d+)\\/thumb\\.jpg$/i);
+          const match = object.key.match(/^family\/photos\/(ID-\d+)\/thumb\.jpg$/i);
           if (match) manifest[match[1].toUpperCase()] = object.uploaded.getTime();
         }
         cursor = page.truncated ? page.cursor : undefined;
@@ -77,7 +77,7 @@ export default {
       return json(manifest, 200, cors);
     }
 
-    const match = url.pathname.match(/^\\/photo\\/(ID-\\d{1,8})\\/(original|thumb)\\.jpg$/i);
+    const match = url.pathname.match(/^\/photo\/(ID-\d{1,8})\/(original|thumb)\.jpg$/i);
     if (!match) return json({ error: 'Ressource inconnue.' }, 404, cors);
     const personId = match[1].toUpperCase();
     const variant = match[2].toLowerCase();
