@@ -5,7 +5,7 @@ const TOKEN_KEY = 'mignot_family_session_v1';
 const PHOTO_DB = 'mignot-family-private-photos';
 const PHOTO_STORE = 'photos';
 type ApiPerson = Partial<Person> & { id: string; prenom: string };
-type ApiResponse = { success?: boolean; token?: string; expiresAt?: number; persons?: ApiPerson[]; access?: string; message?: string; photos?: Record<string, string>; manifest?: Record<string, number> };
+type ApiResponse = { success?: boolean; token?: string; expiresAt?: number; persons?: ApiPerson[]; access?: string; message?: string; photos?: Record<string, string>; manifest?: Record<string, number>; photoToken?: string; photoTokenExpiresAt?: number };
 
 function readSession(): { token: string; expiresAt: number } | null {
   try {
@@ -101,13 +101,10 @@ async function writeCachedPhoto(id: string, updatedAt: number, dataUrl: string):
   });
 }
 
-let photoManifest: Record<string, number> = {};
-const photoMemory = new Map<string, { updatedAt: number; dataUrl: string }>();
-let dbPromise: Promise<IDBDatabase | null> | null = null;
 let photoAccessToken: { token: string; expiresAt: number } | null = null;
 
 function photoApiUrl(path: string): string {
-  const base = String(import.meta.env.VITE_PHOTO_API_URL || '').replace(/\\/$/, '');
+  const base = String(import.meta.env.VITE_PHOTO_API_URL || '').replace(/\/$/, '');
   if (!base) throw new Error('Le service photo Cloudflare n’est pas configuré (VITE_PHOTO_API_URL).');
   return base + path;
 }
@@ -187,7 +184,7 @@ export async function loadFamilyPhotos(ids: string[], onBatch?: (photos: Record<
 /** Copie l'original et sa miniature dans R2 après l'enregistrement Drive via Apps Script. */
 export async function uploadFamilyPhoto(personId: string, fullDataUrl: string, thumbnailDataUrl: string): Promise<void> {
   if (!readSession()) throw new Error('Authentification familiale requise.');
-  if (!/^ID-\\d+$/i.test(personId)) throw new Error('Identifiant de personne invalide.');
+  if (!/^ID-\d+$/i.test(personId)) throw new Error('Identifiant de personne invalide.');
   const toBlob = async (dataUrl: string) => (await fetch(dataUrl)).blob();
   const [fullBlob, thumbBlob] = await Promise.all([toBlob(fullDataUrl), toBlob(thumbnailDataUrl)]);
   await Promise.all([
