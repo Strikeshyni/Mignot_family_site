@@ -25,10 +25,10 @@ const folderId = process.env.DRIVE_PHOTO_FOLDER_ID;
 const bucket = process.env.R2_BUCKET_NAME;
 
 function personIdFromName(name) {
-  const match = String(name).match(/(?:^|[^A-Z0-9])(ID-\\d+)(?=[^A-Z0-9]|$)/i);
+  const match = String(name).match(/(?:^|[^A-Z0-9])(ID-\d+)(?=[^A-Z0-9]|$)/i);
   return match ? match[1].toUpperCase() : null;
 }
-function isThumbnail(name) { return /-thumb\\.(jpe?g|png|webp)$/i.test(name); }
+function isThumbnail(name) { return /-thumb\.(jpe?g|png|webp)$/i.test(name); }
 
 async function downloadDriveFile(fileId) {
   const response = await drive.files.get({ fileId, alt: 'media' }, { responseType: 'arraybuffer' });
@@ -60,7 +60,7 @@ do {
     pageToken,
   });
   for (const file of response.data.files || []) {
-    if (!file.id || !file.name || !/^image\\/(jpeg|png|webp)$/i.test(file.mimeType || '')) continue;
+    if (!file.id || !file.name || !/^image\/(jpeg|png|webp)$/i.test(file.mimeType || '')) continue;
     const id = personIdFromName(file.name);
     if (!id) { console.warn(`Ignoré (nom sans ID-xxxx) : ${file.name}`); continue; }
     const group = groups.get(id) || {};
