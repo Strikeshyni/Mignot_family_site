@@ -25,7 +25,7 @@ export default function App() {
     if (data.unlocked) {
       clearFamilyPhotos();
       // Les métadonnées sont récupérées en arrière-plan ; les images seront chargées à la demande.
-      void prepareFamilyPhotoManifest().catch(error => console.error('Index des photos Drive indisponible :', error));
+      void prepareFamilyPhotoManifest().catch(error => console.error('Index des photos Cloudflare R2 indisponible :', error));
     } else { clearFamilyPhotos(); void clearFamilyPhotoCache(); }
     setPersons(data.persons);
     return data;
