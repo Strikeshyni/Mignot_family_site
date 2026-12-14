@@ -1,6 +1,6 @@
 # Photos privées avec Cloudflare R2 (offre gratuite)
 
-Le projet conserve Google Sheets / Apps Script pour les données généalogiques et Google Drive comme copie de sauvegarde. Les photos affichées sont servies directement depuis Cloudflare R2 par un Worker.
+Le projet conserve Google Sheets / Apps Script pour les données généalogiques. Les photos affichées sont servies directement depuis Cloudflare R2 par un Worker.
 
 ## Architecture
 
@@ -30,10 +30,10 @@ Le bucket reste privé. Les utilisateurs n'accèdent qu'au Worker.
 Depuis le dossier `cloudflare-worker` :
 
 ```bash
-npm install -g wrangler
-wrangler login
-wrangler secret put PHOTO_JWT_SECRET
-wrangler deploy
+npm install
+npx wrangler login
+npx wrangler secret put PHOTO_JWT_SECRET
+npx wrangler deploy
 ```
 
 Entrer une longue valeur aléatoire (au moins 32 caractères) à l'invite. Utiliser exactement la même valeur dans Apps Script. Le Worker est déployé sur une URL de type `https://mignot-family-photo-api.<compte>.workers.dev`.
@@ -54,29 +54,38 @@ Le code Apps Script de ce dépôt ajoute l'action `photoAccess`. Copier le fichi
 
 Configurer `VITE_PHOTO_API_URL` dans Vercel puis relancer un déploiement du site. Le site ne doit pas recevoir de clé R2 : seules l'URL Worker et les jetons photo à courte durée de vie sont visibles côté navigateur.
 
-## 5. Migrer les photos Drive
+## 5. Migrer les photos depuis un dossier local
 
-Créer un compte de service Google Cloud avec accès API Google Drive en lecture. Partager le dossier Drive des photos avec l'adresse e-mail de ce compte de service (lecteur). Le script utilise le dossier Drive déjà configuré dans Apps Script : `1RZbysn7lNvh7GbcQYvfZJ0WeALR4-pRp`.
+La migration ne dépend plus de Google Drive ni d'un compte de service Google Cloud. Place temporairement les photos dans `scripts/photos/` (les sous-dossiers sont également parcourus).
 
-Depuis le dossier `scripts` :
+Depuis le dossier `scripts`, installer les dépendances :
 
 ```bash
 npm install
 ```
 
-Définir les variables d'environnement :
-- `GOOGLE_SERVICE_ACCOUNT_FILE` : chemin de la clé JSON du compte de service.
-- `DRIVE_PHOTO_FOLDER_ID` : ID du dossier Drive.
-- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
+Définir les variables d'environnement Cloudflare :
+- `R2_ACCOUNT_ID` : Account ID Cloudflare.
+- `R2_ACCESS_KEY_ID` : Access Key ID du jeton R2.
+- `R2_SECRET_ACCESS_KEY` : Secret Access Key du jeton R2.
 - `R2_BUCKET_NAME=mignot-family-photos`.
+- `PHOTO_SOURCE_DIR=./photos` (facultatif, c'est le dossier par défaut).
 
-Puis lancer :
+Le script reconnaît les noms contenant `ID-xxxx`, prend le fichier suffixé `-thumb` comme miniature s'il existe, optimise les images et transfère original + miniature dans R2. S'il n'existe pas de miniature, l'original sert de source aux deux variantes. Les fichiers locaux ne sont jamais modifiés.
+
+Exemples de noms reconnus :
+- `ID-1234.jpg` : photo originale.
+- `ID-1234-thumb.jpg` : miniature.
+- `vacances_ID-1234.png` : photo originale.
+- `ID-1234/portrait.webp` : non reconnu (l'identifiant doit être dans le nom du fichier).
+
+Lancer la migration :
 
 ```bash
 npm run migrate:photos
 ```
 
-Le script reconnaît les noms contenant `ID-xxxx`, prend le fichier suffixé `-thumb` comme miniature s'il existe, optimise les images et transfère original + miniature dans R2. Les fichiers Drive ne sont jamais supprimés. Les noms sans identifiant sont ignorés et signalés.
+Les fichiers JPEG, PNG et WebP sont pris en charge. Les autres formats et les noms sans identifiant sont ignorés et signalés. Si plusieurs originaux ou miniatures existent pour une personne, le fichier le plus récemment modifié est sélectionné.
 
 ## 6. Formulaire de photo
 
