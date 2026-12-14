@@ -1,0 +1,11 @@
+{
+  "name": "mignot-photo-migration",
+  "private": true,
+  "type": "module",
+  "scripts": { "migrate:photos": "node migrate-drive-to-r2.mjs" },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.900.0",
+    "googleapis": "^150.0.0",
+    "sharp": "^0.34.0"
+  }
+}
