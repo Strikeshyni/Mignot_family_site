@@ -1,0 +1,10 @@
+name = "mignot-family-photo-api"
+main = "src/index.js"
+compatibility_date = "2026-12-14"
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "mignot-family-photos"
+
+[vars]
+ALLOWED_ORIGIN = "https://mignot-family.vercel.app"
