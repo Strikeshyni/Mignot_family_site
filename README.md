@@ -47,7 +47,8 @@ Each quiz randomly selects up to 10 questions from the available question types.
 - **React** & **TypeScript**
 - **Vite**
 - **Google Sheets & Google Apps Script** — genealogy data management
-- **Google Drive** — private family photo storage
+- **Cloudflare R2** — private, optimized family photo storage
+- **Google Drive** — photo backup through Google Apps Script
 - **Firebase** — real-time features
 
 ---
