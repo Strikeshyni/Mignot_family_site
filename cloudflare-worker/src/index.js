@@ -1,15 +1,28 @@
 const PHOTO_PREFIX = 'family/photos/';
 
+function isAllowedOrigin(origin, env) {
+  const configured = (env.ALLOWED_ORIGINS || env.ALLOWED_ORIGIN || '')
+    .split(',')
+    .map(value => value.trim())
+    .filter(Boolean);
+  if (configured.includes(origin)) return true;
+
+  // Autorise les URLs de déploiement Preview du projet Vercel uniquement.
+  return /^https:\/\/mignot-family-[a-z0-9-]+-strikeshynis-projects\.vercel\.app$/i.test(origin);
+}
+
 function corsHeaders(request, env) {
   const origin = request.headers.get('Origin') || '';
-  const allowed = env.ALLOWED_ORIGIN || 'https://mignot-family.vercel.app';
-  return {
-    'Access-Control-Allow-Origin': origin === allowed ? origin : allowed,
+  const headers = {
     'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
   };
+  if (origin && isAllowedOrigin(origin, env)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
 }
 
 function json(data, status, cors) {
@@ -51,14 +64,20 @@ async function verifyPhotoToken(request, env) {
   }
 }
 
-function validPersonId(value) {
-  return /^ID-\d{1,8}$/i.test(value || '');
-}
-
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (request.method === 'OPTIONS') {
+      if (!cors['Access-Control-Allow-Origin']) {
+        return new Response(null, { status: 403, headers: cors });
+      }
+      return new Response(null, { status: 204, headers: cors });
+    }
+
+    const origin = request.headers.get('Origin');
+    if (origin && !cors['Access-Control-Allow-Origin']) {
+      return json({ error: 'Origine non autorisée.' }, 403, cors);
+    }
 
     const url = new URL(request.url);
     if (!await verifyPhotoToken(request, env)) return json({ error: 'Authentification requise.' }, 401, cors);
