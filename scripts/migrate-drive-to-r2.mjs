@@ -1,44 +1,57 @@
-import { google } from 'googleapis';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import sharp from 'sharp';
-import { readFile } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-const required = [
-  'GOOGLE_SERVICE_ACCOUNT_FILE', 'DRIVE_PHOTO_FOLDER_ID',
-  'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME',
-];
-for (const key of required) if (!process.env[key]) throw new Error(`Variable manquante : ${key}`);
+const required = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME'];
+for (const key of required) {
+  if (!process.env[key]) throw new Error(`Variable manquante : ${key}`);
+}
 
-const serviceAccount = JSON.parse(await readFile(path.resolve(process.env.GOOGLE_SERVICE_ACCOUNT_FILE), 'utf8'));
-const auth = new google.auth.GoogleAuth({
-  keyFile: path.resolve(process.env.GOOGLE_SERVICE_ACCOUNT_FILE),
-  scopes: ['https://www.googleapis.com/auth/drive.readonly'],
-});
-const drive = google.drive({ version: 'v3', auth });
+const photoDir = path.resolve(process.env.PHOTO_SOURCE_DIR || './photos');
+const bucket = process.env.R2_BUCKET_NAME;
+
 const s3 = new S3Client({
   region: 'auto',
   endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-  credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY },
+  credentials: {
+    accessKeyId: process.env.R2_ACCESS_KEY_ID,
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+  },
 });
-const folderId = process.env.DRIVE_PHOTO_FOLDER_ID;
-const bucket = process.env.R2_BUCKET_NAME;
 
 function personIdFromName(name) {
-  const match = String(name).match(/(?:^|[^A-Z0-9])(ID-\d+)(?=[^A-Z0-9]|$)/i);
+  const match = String(name).match(/(?:^|[^A-Z0-9])(ID-\\d+)(?=[^A-Z0-9]|$)/i);
   return match ? match[1].toUpperCase() : null;
 }
-function isThumbnail(name) { return /-thumb\.(jpe?g|png|webp)$/i.test(name); }
 
-async function downloadDriveFile(fileId) {
-  const response = await drive.files.get({ fileId, alt: 'media' }, { responseType: 'arraybuffer' });
-  return Buffer.from(response.data);
+function isThumbnail(name) {
+  return /-thumb\\.(jpe?g|png|webp)$/i.test(name);
 }
+
+function isSupportedImage(name) {
+  return /\\.(jpe?g|png|webp)$/i.test(name);
+}
+
+async function listFilesRecursively(directory) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...await listFilesRecursively(fullPath));
+    else if (entry.isFile() && isSupportedImage(entry.name)) files.push(fullPath);
+  }
+  return files;
+}
+
 async function optimizedJpeg(input, width, quality) {
-  return sharp(input, { failOn: 'none' }).rotate()
+  return sharp(input, { failOn: 'none' })
+    .rotate()
     .resize({ width, height: width, fit: 'inside', withoutEnlargement: true })
-    .jpeg({ quality, mozjpeg: true }).toBuffer();
+    .jpeg({ quality, mozjpeg: true })
+    .toBuffer();
 }
+
 async function upload(personId, variant, bytes) {
   await s3.send(new PutObjectCommand({
     Bucket: bucket,
@@ -46,42 +59,59 @@ async function upload(personId, variant, bytes) {
     Body: bytes,
     ContentType: 'image/jpeg',
     CacheControl: 'private, max-age=900',
-    Metadata: { personid: personId, variant, migratedfrom: 'google-drive' },
+    Metadata: { personid: personId, variant, migratedfrom: 'local-folder' },
   }));
 }
 
-let pageToken;
-const groups = new Map();
-do {
-  const response = await drive.files.list({
-    q: `'${folderId}' in parents and trashed = false`,
-    fields: 'nextPageToken,files(id,name,mimeType,modifiedTime)',
-    pageSize: 1000,
-    pageToken,
-  });
-  for (const file of response.data.files || []) {
-    if (!file.id || !file.name || !/^image\/(jpeg|png|webp)$/i.test(file.mimeType || '')) continue;
-    const id = personIdFromName(file.name);
-    if (!id) { console.warn(`Ignoré (nom sans ID-xxxx) : ${file.name}`); continue; }
-    const group = groups.get(id) || {};
-    const kind = isThumbnail(file.name) ? 'thumbnail' : 'original';
-    if (!group[kind] || new Date(file.modifiedTime || 0) > new Date(group[kind].modifiedTime || 0)) group[kind] = file;
-    groups.set(id, group);
-  }
-  pageToken = response.data.nextPageToken;
-} while (pageToken);
+const filePaths = await listFilesRecursively(photoDir);
+if (filePaths.length === 0) {
+  throw new Error(`Aucune image JPEG, PNG ou WebP trouvée dans : ${photoDir}`);
+}
 
-console.log(`${groups.size} personne(s) détectée(s).`);
+const groups = new Map();
+for (const filePath of filePaths) {
+  const name = path.basename(filePath);
+  const id = personIdFromName(name);
+  if (!id) {
+    console.warn(`Ignoré (nom sans ID-xxxx) : ${path.relative(photoDir, filePath)}`);
+    continue;
+  }
+
+  const info = await stat(filePath);
+  const group = groups.get(id) || {};
+  const kind = isThumbnail(name) ? 'thumbnail' : 'original';
+  if (!group[kind] || info.mtimeMs > group[kind].mtimeMs) {
+    group[kind] = { path: filePath, mtimeMs: info.mtimeMs };
+  }
+  groups.set(id, group);
+}
+
+if (groups.size === 0) {
+  throw new Error('Aucune photo avec un identifiant ID-xxxx reconnu. Vérifie les noms des fichiers.');
+}
+
+console.log(`${groups.size} personne(s) détectée(s) dans ${photoDir}.`);
 let count = 0;
 for (const [id, files] of groups) {
-  const source = await downloadDriveFile((files.original || files.thumbnail).id);
-  const thumbSource = files.thumbnail ? await downloadDriveFile(files.thumbnail.id) : source;
-  const [original, thumbnail] = await Promise.all([
-    optimizedJpeg(source, 1600, 84),
-    optimizedJpeg(thumbSource, 360, 76),
+  const originalPath = (files.original || files.thumbnail).path;
+  const thumbnailPath = (files.thumbnail || files.original).path;
+  const [originalSource, thumbnailSource] = await Promise.all([
+    import('node:fs/promises').then(({ readFile }) => readFile(originalPath)),
+    import('node:fs/promises').then(({ readFile }) => readFile(thumbnailPath)),
   ]);
-  await Promise.all([upload(id, 'original', original), upload(id, 'thumb', thumbnail)]);
+
+  const [original, thumbnail] = await Promise.all([
+    optimizedJpeg(originalSource, 1600, 84),
+    optimizedJpeg(thumbnailSource, 360, 76),
+  ]);
+
+  await Promise.all([
+    upload(id, 'original', original),
+    upload(id, 'thumb', thumbnail),
+  ]);
+
   count++;
   console.log(`[${count}/${groups.size}] ${id} : original ${original.length} o, miniature ${thumbnail.length} o`);
 }
-console.log('Migration terminée. Aucun fichier Drive n’a été supprimé.');
+
+console.log('Migration terminée. Les fichiers sources locaux n’ont pas été modifiés.');
