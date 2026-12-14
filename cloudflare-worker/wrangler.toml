@@ -7,4 +7,4 @@ binding = "PHOTOS"
 bucket_name = "mignot-family-photos"
 
 [vars]
-ALLOWED_ORIGIN = "https://mignot-family.vercel.app"
+ALLOWED_ORIGINS = "https://mignot-family.vercel.app,http://localhost:5173"
