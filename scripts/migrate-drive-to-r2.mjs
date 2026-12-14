@@ -1,11 +1,11 @@
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import sharp from 'sharp';
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 const required = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME'];
 for (const key of required) {
-  if (!process.env[key]) throw new Error(`Variable manquante : ${key}`);
+  if (!process.env[key]) throw new Error(\`Variable manquante : \${key}\`);
 }
 
 const photoDir = path.resolve(process.env.PHOTO_SOURCE_DIR || './photos');
@@ -13,7 +13,7 @@ const bucket = process.env.R2_BUCKET_NAME;
 
 const s3 = new S3Client({
   region: 'auto',
-  endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+  endpoint: \`https://\${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com\`,
   credentials: {
     accessKeyId: process.env.R2_ACCESS_KEY_ID,
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
@@ -21,16 +21,16 @@ const s3 = new S3Client({
 });
 
 function personIdFromName(name) {
-  const match = String(name).match(/(?:^|[^A-Z0-9])(ID-\\d+)(?=[^A-Z0-9]|$)/i);
+  const match = String(name).match(/(?:^|[^A-Z0-9])(ID-\d+)(?=[^A-Z0-9]|$)/i);
   return match ? match[1].toUpperCase() : null;
 }
 
 function isThumbnail(name) {
-  return /-thumb\\.(jpe?g|png|webp)$/i.test(name);
+  return /-thumb\.(jpe?g|png|webp)$/i.test(name);
 }
 
 function isSupportedImage(name) {
-  return /\\.(jpe?g|png|webp)$/i.test(name);
+  return /\.(jpe?g|png|webp)$/i.test(name);
 }
 
 async function listFilesRecursively(directory) {
@@ -55,7 +55,7 @@ async function optimizedJpeg(input, width, quality) {
 async function upload(personId, variant, bytes) {
   await s3.send(new PutObjectCommand({
     Bucket: bucket,
-    Key: `family/photos/${personId}/${variant}.jpg`,
+    Key: \`family/photos/\${personId}/\${variant}.jpg\`,
     Body: bytes,
     ContentType: 'image/jpeg',
     CacheControl: 'private, max-age=900',
@@ -65,7 +65,7 @@ async function upload(personId, variant, bytes) {
 
 const filePaths = await listFilesRecursively(photoDir);
 if (filePaths.length === 0) {
-  throw new Error(`Aucune image JPEG, PNG ou WebP trouvée dans : ${photoDir}`);
+  throw new Error(\`Aucune image JPEG, PNG ou WebP trouvée dans : \${photoDir}\`);
 }
 
 const groups = new Map();
@@ -73,7 +73,7 @@ for (const filePath of filePaths) {
   const name = path.basename(filePath);
   const id = personIdFromName(name);
   if (!id) {
-    console.warn(`Ignoré (nom sans ID-xxxx) : ${path.relative(photoDir, filePath)}`);
+    console.warn(\`Ignoré (nom sans ID-xxxx) : \${path.relative(photoDir, filePath)}\`);
     continue;
   }
 
@@ -90,14 +90,14 @@ if (groups.size === 0) {
   throw new Error('Aucune photo avec un identifiant ID-xxxx reconnu. Vérifie les noms des fichiers.');
 }
 
-console.log(`${groups.size} personne(s) détectée(s) dans ${photoDir}.`);
+console.log(\`\${groups.size} personne(s) détectée(s) dans \${photoDir}.\`);
 let count = 0;
 for (const [id, files] of groups) {
   const originalPath = (files.original || files.thumbnail).path;
   const thumbnailPath = (files.thumbnail || files.original).path;
   const [originalSource, thumbnailSource] = await Promise.all([
-    import('node:fs/promises').then(({ readFile }) => readFile(originalPath)),
-    import('node:fs/promises').then(({ readFile }) => readFile(thumbnailPath)),
+    readFile(originalPath),
+    readFile(thumbnailPath),
   ]);
 
   const [original, thumbnail] = await Promise.all([
@@ -111,7 +111,7 @@ for (const [id, files] of groups) {
   ]);
 
   count++;
-  console.log(`[${count}/${groups.size}] ${id} : original ${original.length} o, miniature ${thumbnail.length} o`);
+  console.log(\`[\${count}/\${groups.size}] \${id} : original \${original.length} o, miniature \${thumbnail.length} o\`);
 }
 
 console.log('Migration terminée. Les fichiers sources locaux n’ont pas été modifiés.');
