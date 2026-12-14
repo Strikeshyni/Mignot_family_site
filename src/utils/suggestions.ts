@@ -1,4 +1,4 @@
-import { getFamilyToken, GENEALOGY_API_URL } from './genealogyApi';
+import { getFamilyToken, GENEALOGY_API_URL, uploadFamilyPhoto } from './genealogyApi';
 import type { Person } from '../types/types';
 import { getFormattedName } from './helper';
 
@@ -127,6 +127,14 @@ export async function sendSuggestion(s: Suggestion, persons: Person[]): Promise<
     try {
       // text/plain évite la pré-requête CORS, qu'Apps Script ne gère pas
       const data = await post(GENEALOGY_API_URL, 'text/plain;charset=utf-8', { ...s, ...mail });
+      if (s.photoData && s.photoThumbnailData) {
+        const personId = String(data.personId || s.personne.id || '');
+        try {
+          await uploadFamilyPhoto(personId, s.photoData, s.photoThumbnailData);
+        } catch (error) {
+          throw new Error('La photo est sauvegardée dans Google Drive, mais sa copie sécurisée vers le stockage photo a échoué. Réessayez : ' + (error instanceof Error ? error.message : 'erreur inconnue'));
+        }
+      }
       return data.applied ? 'sheet' : 'mail';
     } catch (err) {
       console.error('Google Sheet injoignable, envoi par mail :', err);
