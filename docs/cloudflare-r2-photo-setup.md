@@ -75,7 +75,7 @@ Le script reconnaît les noms contenant `ID-xxxx`, sélectionne le fichier origi
 
 Exemples de noms reconnus :
 - `ID-1234.jpg` : photo originale.
-- `ID-1234-thumb.jpg` : miniature.
+- `ID-1234-thumb.jpg` : miniature ignorée par cette version.
 - `vacances_ID-1234.png` : photo originale.
 - `ID-1234/portrait.webp` : non reconnu (l'identifiant doit être dans le nom du fichier).
 
@@ -85,7 +85,7 @@ Lancer la migration :
 npm run migrate:photos
 ```
 
-Les fichiers JPEG, PNG et WebP sont pris en charge. Les autres formats et les noms sans identifiant sont ignorés et signalés. Si plusieurs originaux ou miniatures existent pour une personne, le fichier le plus récemment modifié est sélectionné.
+Les fichiers JPEG, PNG et WebP sont pris en charge. Les autres formats, les miniatures suffixées `-thumb` et les noms sans identifiant sont ignorés. Si plusieurs originaux existent pour une personne, le fichier le plus récemment modifié est sélectionné.
 
 ## 6. Formulaire de photo
 
