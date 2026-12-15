@@ -9,6 +9,7 @@ export interface Person {
   telephone?: string;
   poste?: string;
   entreprise?: string;
+  dateDerniereModification?: string;
   dateNaissance: string;
   jourMoisNaissance: string;
   dateDeces: string;
