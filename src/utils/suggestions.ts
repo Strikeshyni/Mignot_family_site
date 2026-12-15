@@ -9,7 +9,8 @@ const COLUMNS = {
   id: 'ID', nomNaissance: 'Nom naissance', prenom: 'Prénom', autresPrenoms: 'Autres prénoms',
   dateNaissance: 'Date naissance', jourMoisNaissance: 'Jour/mois naissance',
   dateDeces: 'Date décès', jourMoisDeces: 'Jour/mois décès', mere: 'Mère', pere: 'Père',
-  conjoint: 'Conjoint', sexe: 'Sexe', maison: 'Maison', divorce: 'Divorcé', quizz: 'Quizz',
+  conjoint: 'Conjoint', sexe: 'Sexe', maison: 'Maison', email: 'Adresse mail', telephone: 'Téléphone',
+  poste: 'Poste', entreprise: 'Entreprise', divorce: 'Divorcé', quizz: 'Quizz',
 };
 
 type Key = keyof typeof COLUMNS;
@@ -38,6 +39,10 @@ export const toCsvRecord = (p: Person): CsvRecord => ({
   conjoint: p.conjoint,
   sexe: p.sexe,
   maison: p.maison,
+  email: p.email ?? '',
+  telephone: p.telephone ?? '',
+  poste: p.poste ?? '',
+  entreprise: p.entreprise ?? '',
   divorce: p.divorced ? 'TRUE' : '',
   quizz: p.quizz ? 'TRUE' : '',
 });
