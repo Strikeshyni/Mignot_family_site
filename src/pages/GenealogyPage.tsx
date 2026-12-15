@@ -15,6 +15,7 @@ import SuggestionForm from '../components/SuggestionForm';
 interface Props {
   persons: Person[];
   isUnlocked: boolean;
+  onDataUpdated: () => Promise<void>;
 }
 
 const FOCUS_DIMMED_OPACITY = 0.7;
@@ -51,7 +52,7 @@ function truncate(text: string, font: string): string {
   return `${t.trimEnd()}…`;
 }
 
-export default function GenealogyPage({ persons, isUnlocked }: Props) {
+export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
   const [history, setHistory] = useState<Person[]>([]);
@@ -120,6 +121,12 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
   }, [persons, isUnlocked, photoVersion, handlePhotoBatch]);
 
   const personMap = useMemo(() => new Map(persons.map(p => [p.id, p])), [persons]);
+
+  // Garde la fiche ouverte synchronisée avec les données actualisées, sans la fermer.
+  useEffect(() => {
+    setSelectedPerson(current => current ? personMap.get(current.id) ?? null : null);
+    setHistory(current => current.map(person => personMap.get(person.id)).filter((person): person is Person => Boolean(person)));
+  }, [personMap]);
   
 
   const getDisplayName = (p: Person): string => {
@@ -1132,7 +1139,7 @@ export default function GenealogyPage({ persons, isUnlocked }: Props) {
       </div>
 
       {isUnlocked && suggestionFor !== null && (
-        <SuggestionForm persons={persons} initialId={suggestionFor} onClose={() => setSuggestionFor(null)} />
+        <SuggestionForm persons={persons} initialId={suggestionFor} onClose={() => setSuggestionFor(null)} onDataUpdated={onDataUpdated} />
       )}
     </div>
   );
