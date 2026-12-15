@@ -367,3 +367,16 @@
 @media (max-height: 500px) and (min-width: 801px) {
   .detail-photo-wrap { height: 120px; }
 }
+
+
+/* Alerte de fiche ancienne */
+.stale-record-banner {
+  padding: 12px 14px;
+  border: 1px solid #d6a33d;
+  border-left: 4px solid #c58a16;
+  border-radius: 9px;
+  background: #fff5d9;
+  color: #704b08;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
