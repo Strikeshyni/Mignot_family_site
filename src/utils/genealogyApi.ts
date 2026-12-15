@@ -44,6 +44,7 @@ export function clearFamilySession(): void { sessionStorage.removeItem(TOKEN_KEY
 export async function clearFamilyPhotoCache(): Promise<void> {
   photoMemory.clear();
   photoManifest = {};
+  if (typeof indexedDB !== 'undefined') indexedDB.deleteDatabase('mignot-family-private-photos');
   const db = await openPhotoDb();
   if (!db) return;
   await new Promise<void>(resolve => {
