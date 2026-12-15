@@ -74,6 +74,9 @@ export function describeSuggestion(s: Suggestion, persons: Person[]): { subject:
     const previous = map.get(record.conjoint)?.conjoint ?? '';
     if (previous !== id) edit(previous, { conjoint: '', divorce: '' });
     edit(record.conjoint, { conjoint: id, divorce: record.divorce });
+  } else if (record.conjoint && s.avant && s.avant.divorce !== record.divorce) {
+    // Le statut du divorce est partagé par les deux fiches du couple.
+    edit(record.conjoint, { divorce: record.divorce });
   }
 
   const lines = changes.length
