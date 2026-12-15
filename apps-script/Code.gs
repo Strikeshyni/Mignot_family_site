@@ -25,6 +25,7 @@ const COLUMNS = {
 };
 const KEYS = Object.keys(COLUMNS);
 const OPTIONAL_KEYS = ['email', 'telephone', 'poste', 'entreprise'];
+const LAST_MODIFIED_COLUMN = 'Dernière modification';
 
 function doGet(e) {
   try {
@@ -141,6 +142,7 @@ function readPeople() {
       dateDeces: raw.dateDeces, jourMoisDeces: raw.jourMoisDeces, mere: raw.mere, pere: raw.pere,
       conjoint: raw.conjoint, sexe: raw.sexe, maison: raw.maison,
       email: raw.email, telephone: raw.telephone, poste: raw.poste, entreprise: raw.entreprise,
+      dateDerniereModification: (function () { const i = headers.indexOf(LAST_MODIFIED_COLUMN); return i < 0 ? '' : (row[i] || '').trim(); })(),
       divorced: truthy(raw.divorce), quizz: truthy(raw.quizz)
     };
   });
@@ -189,6 +191,10 @@ function apply(data) {
       headers.push(COLUMNS[key]);
     }
   });
+  if (headers.indexOf(LAST_MODIFIED_COLUMN) < 0) {
+    sheet.getRange(1, headers.length + 1).setValue(LAST_MODIFIED_COLUMN);
+    headers.push(LAST_MODIFIED_COLUMN);
+  }
   const values = sheet.getDataRange().getDisplayValues();
   headers = values[0].map(function (h) { return h.trim(); });
   const col = function (key) {
@@ -197,6 +203,12 @@ function apply(data) {
     return i;
   };
   KEYS.forEach(col);
+  const lastModifiedCol = headers.indexOf(LAST_MODIFIED_COLUMN);
+  const touch = function (row) {
+    const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    sheet.getRange(row + 1, lastModifiedCol + 1).setNumberFormat('@').setValue(stamp);
+    values[row][lastModifiedCol] = stamp;
+  };
   const rowOf = function (id) {
     return id ? values.findIndex(function (r, i) { return i > 0 && r[col('id')] === id; }) : -1;
   };
@@ -210,6 +222,7 @@ function apply(data) {
     if (key.indexOf('jourMois') === 0 || OPTIONAL_KEYS.indexOf(key) >= 0) cell.setNumberFormat('@');
     cell.setValue(value);
     values[row][col(key)] = value;
+    touch(row);
   };
   const record = {};
   KEYS.forEach(function (k) {
