@@ -21,12 +21,12 @@ const s3 = new S3Client({
 });
 
 function personIdFromName(name) {
-  const match = String(name).match(/(?:^|[^A-Z0-9])(ID-\\d+)(?=[^A-Z0-9]|$)/i);
+  const match = String(name).match(/(?:^|[^A-Z0-9])(ID-\d+)(?=[^A-Z0-9]|$)/i);
   return match ? match[1].toUpperCase() : null;
 }
 
 function isSupportedImage(name) {
-  return /\\.(jpe?g|png|webp)$/i.test(name);
+  return /\.(jpe?g|png|webp)$/i.test(name);
 }
 
 async function listFilesRecursively(directory) {
@@ -66,7 +66,7 @@ const groups = new Map();
 for (const filePath of filePaths) {
   const name = path.basename(filePath);
   // Les miniatures existantes sont volontairement ignorées.
-  if (/-thumb\\.(jpe?g|png|webp)$/i.test(name)) continue;
+  if (/-thumb\.(jpe?g|png|webp)$/i.test(name)) continue;
   const id = personIdFromName(name);
   if (!id) {
     console.warn(`Ignoré (nom sans ID-xxxx) : ${path.relative(photoDir, filePath)}`);
