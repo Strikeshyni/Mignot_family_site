@@ -22,7 +22,6 @@ export interface Suggestion {
   personne: CsvRecord;
   avant: CsvRecord | null;
   photoData?: string;
-  photoThumbnailData?: string;
 }
 
 export const toCsvRecord = (p: Person): CsvRecord => ({
@@ -127,10 +126,10 @@ export async function sendSuggestion(s: Suggestion, persons: Person[]): Promise<
     try {
       // text/plain évite la pré-requête CORS, qu'Apps Script ne gère pas
       const data = await post(GENEALOGY_API_URL, 'text/plain;charset=utf-8', { ...s, ...mail });
-      if (s.photoData && s.photoThumbnailData) {
+      if (s.photoData) {
         const personId = String(data.personId || s.personne.id || '');
         try {
-          await uploadFamilyPhoto(personId, s.photoData, s.photoThumbnailData);
+          await uploadFamilyPhoto(personId, s.photoData);
         } catch (error) {
           throw new Error('La photo est sauvegardée dans Google Drive, mais sa copie sécurisée vers le stockage photo a échoué. Réessayez : ' + (error instanceof Error ? error.message : 'erreur inconnue'));
         }
