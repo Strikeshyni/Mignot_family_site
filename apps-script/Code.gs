@@ -234,7 +234,11 @@ function apply(data) {
   } else {
     row = rowOf(record.id);
     if (row < 0) throw new Error(record.id + ' introuvable');
-    changed = KEYS.filter(function (k) { return k !== 'id' && record[k] !== clean(data.avant[k]); });
+    changed = KEYS.filter(function (k) {
+      if (k === 'id') return false;
+      const previous = OPTIONAL_KEYS.indexOf(k) >= 0 ? cleanDirectoryField(data.avant[k]) : clean(data.avant[k]);
+      return record[k] !== previous;
+    });
   }
   if (!changed.length) return { applied: false, note: 'Recommandation sans modification des données.' };
   const oldSpouse = get(row, 'conjoint');
