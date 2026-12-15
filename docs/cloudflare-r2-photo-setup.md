@@ -7,8 +7,8 @@ Le projet conserve Google Sheets / Apps Script pour les données généalogiques
 - **Google Apps Script** continue de valider le code familial et le jeton de session existant.
 - Apps Script délivre ensuite un JWT HMAC de 15 minutes pour les photos, uniquement après validation du jeton familial.
 - **Cloudflare Worker** vérifie localement la signature et l'expiration du JWT pour chaque requête. Il ne contacte pas Apps Script à chaque photo.
-- **Cloudflare R2** stocke les originaux et miniatures privés. Aucun lien public ni URL permanente de téléchargement n'est exposé.
-- Le navigateur télécharge jusqu'à 12 miniatures en parallèle et les met en cache dans IndexedDB.
+- **Cloudflare R2** stocke uniquement les photos originales privées. Aucun lien public ni URL permanente de téléchargement n'est exposé.
+- Le navigateur télécharge jusqu'à 12 photos originales en parallèle et les met en cache dans IndexedDB.
 
 ## Quotas gratuits indicatifs (R2 Standard + Workers Free)
 
@@ -71,7 +71,7 @@ Définir les variables d'environnement Cloudflare :
 - `R2_BUCKET_NAME=mignot-family-photos`.
 - `PHOTO_SOURCE_DIR=./photos` (facultatif, c'est le dossier par défaut).
 
-Le script reconnaît les noms contenant `ID-xxxx`, prend le fichier suffixé `-thumb` comme miniature s'il existe, optimise les images et transfère original + miniature dans R2. S'il n'existe pas de miniature, l'original sert de source aux deux variantes. Les fichiers locaux ne sont jamais modifiés.
+Le script reconnaît les noms contenant `ID-xxxx`, sélectionne le fichier original le plus récemment modifié pour chaque personne, optimise l'image et transfère uniquement l'original dans R2. Les fichiers suffixés `-thumb` sont ignorés. Les fichiers locaux ne sont jamais modifiés.
 
 Exemples de noms reconnus :
 - `ID-1234.jpg` : photo originale.
@@ -89,7 +89,7 @@ Les fichiers JPEG, PNG et WebP sont pris en charge. Les autres formats et les no
 
 ## 6. Formulaire de photo
 
-Le formulaire conserve le flux actuel : Apps Script enregistre d'abord la photo dans Drive et met à jour le Sheet. Il renvoie l'identifiant de la personne, puis le navigateur envoie directement les deux images vers le Worker R2. Si le transfert R2 échoue, l'interface indique que la sauvegarde Drive est faite mais que la synchronisation R2 doit être retentée.
+Le formulaire conserve le flux actuel : Apps Script enregistre d'abord la photo dans Drive et met à jour le Sheet. Il renvoie l'identifiant de la personne, puis le navigateur envoie uniquement l'image originale optimisée vers le Worker R2. Si le transfert R2 échoue, l'interface indique que la sauvegarde Drive est faite mais que la synchronisation R2 doit être retentée.
 
 ## Sécurité et limites
 
