@@ -300,6 +300,7 @@
 .detail-row:last-child { border-bottom: none; }
 .detail-row .label { font-weight: 600; color: #8c7a6b; }
 .detail-row .value { color: #3b2d28; font-weight: 500; text-align: right; }
+.detail-row .value a { color: #7a2035; overflow-wrap: anywhere; }
 
 /* --- Téléphone : fiche en bas de l'écran --- */
 @media (max-width: 800px) {
