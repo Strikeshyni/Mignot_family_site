@@ -288,6 +288,8 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
                       <option value="">Choisir…</option>
                       <option value="F">Femme</option>
                       <option value="H">Homme</option>
+                      <option value="X">Non binaire</option>
+                      <option value="A">Autre</option>
                     </select>
                   </label>
                   <label>Maison
@@ -299,7 +301,7 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
                 <label>Photo (facultatif)
                   <input type="file" accept="image/jpeg,image/png,image/webp"
                     onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)} />
-                  <small>JPG, PNG ou WebP. La photo sera privée et réservée aux membres ayant le code familial. Une nouvelle photo remplace l’ancienne. Pour une personne existante, la photo peut être ajoutée même si son prénom ou son nom manque.</small>
+                  <small>JPG, PNG ou WebP. La photo sera privée et réservée aux membres ayant le code familial. Une nouvelle photo remplace l’ancienne.</small>
                 </label>
 
                 <h3>Liens familiaux</h3>
