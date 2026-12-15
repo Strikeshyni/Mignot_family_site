@@ -211,7 +211,12 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
       setStatus(result);
       if (result === 'sheet') {
         // Laisse le serveur terminer l'écriture puis actualise l'arbre sans recharger la page.
-        await onDataUpdated();
+        try {
+          await onDataUpdated();
+        } catch (refreshError) {
+          // La proposition est déjà enregistrée : un échec de rafraîchissement ne doit pas la déclarer échouée.
+          console.error('Actualisation silencieuse de la généalogie impossible :', refreshError);
+        }
       }
     } catch (err) {
       console.error('Envoi de la proposition impossible :', err);
