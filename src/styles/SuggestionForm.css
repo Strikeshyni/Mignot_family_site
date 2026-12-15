@@ -43,6 +43,19 @@
 
 .suggestion-body > * { flex-shrink: 0; }
 
+.privacy-notice {
+  padding: 12px 14px;
+  border: 1px solid #d8c6a9;
+  border-left: 4px solid #7a2035;
+  border-radius: 9px;
+  background: #fffaf0;
+  color: #5f4b3e;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.privacy-notice strong { display: block; margin-bottom: 5px; color: #7a2035; font-size: 0.9rem; }
+.privacy-notice p { margin: 4px 0 0; }
+
 .suggestion-body label,
 .suggestion-body legend,
 .picker-label {
