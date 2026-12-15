@@ -93,6 +93,70 @@
 
 .mode-switch button[aria-pressed="true"] { background: #7a2035; border-color: #7a2035; color: #ffffff; }
 
+.photo-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #6d5c50;
+}
+.photo-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.photo-editor-preview {
+  width: 88px;
+  height: 88px;
+  flex: 0 0 88px;
+  object-fit: cover;
+  border: 1px solid #dcd3c5;
+  border-radius: 50%;
+  background: #efe9df;
+}
+.photo-editor-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.photo-editor-input { display: none; }
+.photo-edit-button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid #7a2035;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #7a2035;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.photo-editor small { font-weight: 400; color: #8c7a6b; }
+.divorced-checkbox {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 10px !important;
+  padding: 10px 12px;
+  border: 1px solid #dcd3c5;
+  border-radius: 8px;
+  background: #ffffff;
+}
+.divorced-checkbox input[type="checkbox"] {
+  width: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  accent-color: #7a2035;
+}
+.divorced-checkbox:has(input:disabled) { opacity: 0.55; }
+
 .person-picker { display: flex; flex-direction: column; gap: 4px; }
 
 .picker-selected {
