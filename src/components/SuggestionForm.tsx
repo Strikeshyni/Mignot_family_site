@@ -101,6 +101,11 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
   const valuesOf = (p?: Person) => ({
     nom: p?.nomNaissance ?? '',
     prenom: p?.prenom ?? '',
+    autresPrenoms: p?.autresPrenoms ?? '',
+    email: p?.email ?? '',
+    telephone: p?.telephone ?? '',
+    poste: p?.poste ?? '',
+    entreprise: p?.entreprise ?? '',
     naissance: p ? toParts(p.dateNaissance, p.jourMoisNaissance) : EMPTY_DATE,
     deces: p ? toParts(p.dateDeces, p.jourMoisDeces) : EMPTY_DATE,
     sexe: p?.sexe.toUpperCase() ?? '',
@@ -163,7 +168,7 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
     id: base?.id ?? 'NOUVEAU',
     nomNaissance: clean(v.nom),
     prenom: clean(v.prenom),
-    autresPrenoms: base?.autresPrenoms ?? '',
+    autresPrenoms: clean(v.autresPrenoms),
     dateNaissance: v.naissance.annee,
     jourMoisNaissance: toJourMois(v.naissance),
     dateDeces: v.deces.annee,
@@ -173,6 +178,10 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
     conjoint: v.conjoint,
     sexe: v.sexe,
     maison: clean(v.maison),
+    email: clean(v.email),
+    telephone: clean(v.telephone),
+    poste: clean(v.poste),
+    entreprise: clean(v.entreprise),
     // Un changement de conjoint annule la mention "divorcé"
     divorce: v.divorced ? 'TRUE' : '',
     quizz: !base || base.quizz ? 'TRUE' : '',
@@ -278,6 +287,11 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
 
         {(status === 'edit' || status === 'sending') && (
           <form className="suggestion-body" onSubmit={submit} noValidate>
+            <div className="privacy-notice" role="note">
+              <strong>Vos informations restent dans le cercle familial</strong>
+              <p>Toutes les informations divulguées ici ont pour but de servir d’annuaire en ligne. Elles sont protégées et accessibles uniquement aux membres de la famille.</p>
+              <p>Ne divulguez que ce que vous seriez prêt(e) à communiquer à un oncle, une tante ou un neveu.</p>
+            </div>
             <div className="mode-switch">
               <button type="button" aria-pressed={mode === 'modification'} onClick={() => chooseMode('modification')}>Personne existante</button>
               <button type="button" aria-pressed={mode === 'ajout'} onClick={() => chooseMode('ajout')}>Nouvelle personne</button>
@@ -292,6 +306,15 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
                 <div className="field-row">
                   <label>Prénom *<input value={form.prenom} onChange={(e) => set('prenom', e.target.value)} /></label>
                   <label>Nom de naissance<input value={form.nom} onChange={(e) => set('nom', e.target.value)} /></label>
+                </div>
+                <label>Autres prénoms (facultatif)<input maxLength={150} value={form.autresPrenoms} onChange={(e) => set('autresPrenoms', e.target.value)} placeholder="Prénoms supplémentaires" /></label>
+                <div className="field-row">
+                  <label>Adresse mail (facultatif)<input type="email" maxLength={120} value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="nom@exemple.fr" /></label>
+                  <label>Téléphone (facultatif)<input type="tel" maxLength={40} value={form.telephone} onChange={(e) => set('telephone', e.target.value)} placeholder="+33…" /></label>
+                </div>
+                <div className="field-row">
+                  <label>Poste / fonction (facultatif)<input maxLength={120} value={form.poste} onChange={(e) => set('poste', e.target.value)} placeholder="Ex. : ingénieur, médecin…" /></label>
+                  <label>Entreprise (facultatif)<input maxLength={120} value={form.entreprise} onChange={(e) => set('entreprise', e.target.value)} /></label>
                 </div>
 
                 <DateFields legend="Date de naissance" value={form.naissance} onChange={(v) => set('naissance', v)} />
