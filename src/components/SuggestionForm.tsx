@@ -16,7 +16,7 @@ type DateParts = { jour: string; mois: string; annee: string };
 
 const EMPTY_DATE: DateParts = { jour: '', mois: '', annee: '' };
 
-async function resizePhoto(file: File): Promise<{ full: string; thumbnail: string }> {
+async function resizePhoto(file: File): Promise<string> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     throw new Error('Choisissez une image JPG, PNG ou WebP.');
   }
@@ -37,14 +37,7 @@ async function resizePhoto(file: File): Promise<{ full: string; thumbnail: strin
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
   const output = canvas.toDataURL('image/jpeg', 0.78);
   if (output.length > 6.5 * 1024 * 1024) throw new Error('La photo compressée reste trop volumineuse.');
-  const thumbScale = Math.min(1, 360 / Math.max(canvas.width, canvas.height));
-  const thumbnailCanvas = document.createElement('canvas');
-  thumbnailCanvas.width = Math.max(1, Math.round(canvas.width * thumbScale));
-  thumbnailCanvas.height = Math.max(1, Math.round(canvas.height * thumbScale));
-  const thumbnailContext = thumbnailCanvas.getContext('2d');
-  if (!thumbnailContext) throw new Error('Impossible de créer la miniature.');
-  thumbnailContext.drawImage(canvas, 0, 0, thumbnailCanvas.width, thumbnailCanvas.height);
-  return { full: output, thumbnail: thumbnailCanvas.toDataURL('image/jpeg', 0.72) };
+  return output;
 }
 
 // La virgule, le point-virgule, les guillemets et les retours à la ligne casseraient le CSV
@@ -195,12 +188,9 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
     if (problem) return;
 
     let photoData: string | undefined;
-    let photoThumbnailData: string | undefined;
     if (photoFile) {
       try {
-        const resized = await resizePhoto(photoFile);
-        photoData = resized.full;
-        photoThumbnailData = resized.thumbnail;
+        photoData = await resizePhoto(photoFile);
       }
       catch (err) { setError(err instanceof Error ? err.message : 'Photo illisible.'); return; }
     }
@@ -208,7 +198,6 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
     const suggestion: Suggestion = {
       type: mode,
       photoData,
-      photoThumbnailData,
       auteur: clean(auteur),
       message: message.trim(),
       personne: record,
