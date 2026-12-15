@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Person } from '../types/types';
 import PersonPicker from './PersonPicker';
+import { getPhotoUrl, FALLBACK_SILHOUETTE } from '../utils/helper';
 import { describeSuggestion, mailtoLink, sendSuggestion, toCsvRecord } from '../utils/suggestions';
 import type { CsvRecord, Suggestion } from '../utils/suggestions';
 import '../styles/SuggestionForm.css';
@@ -107,6 +108,7 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
     pere: p?.pere ?? '',
     mere: p?.mere ?? '',
     conjoint: p?.conjoint ?? '',
+    divorced: p?.divorced ?? false,
   });
 
   const initial = initialId ? personMap.get(initialId) : undefined;
@@ -120,6 +122,16 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
   const [fallback, setFallback] = useState({ subject: '', body: '' });
   const [copied, setCopied] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [addHouseMode, setAddHouseMode] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!photoFile) { setPhotoPreview(''); return; }
+    const url = URL.createObjectURL(photoFile);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile]);
 
   const person = personMap.get(personId);
   const showFields = mode === 'ajout' || !!person;
@@ -134,6 +146,8 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
   const choosePerson = (id: string) => {
     setPersonId(id);
     setForm(valuesOf(personMap.get(id)));
+    setAddHouseMode(false);
+    setPhotoFile(null);
     setError('');
   };
 
@@ -141,6 +155,7 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
     if (next === mode) return;
     setMode(next);
     choosePerson('');
+    setAddHouseMode(false);
   };
 
   // La fiche au format des colonnes du CSV
@@ -159,7 +174,7 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
     sexe: v.sexe,
     maison: clean(v.maison),
     // Un changement de conjoint annule la mention "divorcé"
-    divorce: base?.divorced && base.conjoint === v.conjoint ? 'TRUE' : '',
+    divorce: v.divorced ? 'TRUE' : '',
     quizz: !base || base.quizz ? 'TRUE' : '',
   });
 
@@ -293,21 +308,73 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
                     </select>
                   </label>
                   <label>Maison
-                    <input list="houses" value={form.maison} onChange={(e) => set('maison', e.target.value)} />
-                    <datalist id="houses">{houses.map(h => <option key={h} value={h} />)}</datalist>
+                    <select
+                      value={addHouseMode ? '__add_house__' : form.maison}
+                      onChange={(e) => {
+                        if (e.target.value === '__add_house__') {
+                          setAddHouseMode(true);
+                          set('maison', '');
+                        } else {
+                          setAddHouseMode(false);
+                          set('maison', e.target.value);
+                        }
+                      }}
+                    >
+                      <option value="">Aucune maison</option>
+                      {houses.map(h => <option key={h} value={h}>{h}</option>)}
+                      <option value="__add_house__">＋ Ajouter une maison…</option>
+                    </select>
+                    {addHouseMode && (
+                      <input
+                        autoFocus
+                        placeholder="Nom de la nouvelle maison"
+                        value={form.maison}
+                        maxLength={100}
+                        onChange={(e) => set('maison', e.target.value)}
+                      />
+                    )}
                   </label>
                 </div>
 
-                <label>Photo (facultatif)
-                  <input type="file" accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)} />
+                <div className="photo-editor">
+                  <span className="photo-editor-label">Photo (facultatif)</span>
+                  <div className="photo-editor-row">
+                    <img
+                      className="photo-editor-preview"
+                      src={photoPreview || (person ? getPhotoUrl(person.id) : FALLBACK_SILHOUETTE)}
+                      alt={person ? `Photo actuelle de ${person.prenom}` : 'Silhouette par défaut'}
+                      onError={(e) => { e.currentTarget.src = FALLBACK_SILHOUETTE; }}
+                    />
+                    <div className="photo-editor-actions">
+                      <input
+                        ref={photoInputRef}
+                        className="photo-editor-input"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
+                      />
+                      <button type="button" className="photo-edit-button" onClick={() => photoInputRef.current?.click()}>
+                        {photoFile ? 'Changer la sélection' : 'Modifier la photo'}
+                      </button>
+                      {photoFile && <small>{photoFile.name}</small>}
+                    </div>
+                  </div>
                   <small>JPG, PNG ou WebP. La photo sera privée et réservée aux membres ayant le code familial. Une nouvelle photo remplace l’ancienne.</small>
-                </label>
+                </div>
 
                 <h3>Liens familiaux</h3>
                 <PersonPicker label="Père" all={persons} persons={others.filter(p => p.sexe.toUpperCase() !== 'F')} value={form.pere} onChange={(id) => set('pere', id)} />
                 <PersonPicker label="Mère" all={persons} persons={others.filter(p => p.sexe.toUpperCase() !== 'H')} value={form.mere} onChange={(id) => set('mere', id)} />
                 <PersonPicker label="Conjoint(e)" all={persons} persons={others} value={form.conjoint} onChange={(id) => set('conjoint', id)} />
+                <label className="divorced-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={form.divorced}
+                    disabled={!form.conjoint}
+                    onChange={(e) => set('divorced', e.target.checked)}
+                  />
+                  <span>Les conjoints sont divorcés</span>
+                </label>
 
                 <label>Message ou recommandation
                   <textarea rows={3} maxLength={1000} value={message} onChange={(e) => setMessage(e.target.value)} />
