@@ -36,7 +36,7 @@ export async function loadGenealogy(): Promise<{ persons: Person[]; unlocked: bo
     dateNaissance: p.dateNaissance || '', jourMoisNaissance: p.jourMoisNaissance || '', dateDeces: p.dateDeces || '',
     jourMoisDeces: p.jourMoisDeces || '', mere: p.mere || '', pere: p.pere || '', conjoint: p.conjoint || '',
     sexe: p.sexe || '', maison: p.maison || '', email: p.email || '', telephone: p.telephone || '',
-    poste: p.poste || '', entreprise: p.entreprise || '', divorced: Boolean(p.divorced), quizz: Boolean(p.quizz),
+    poste: p.poste || '', entreprise: p.entreprise || '', dateDerniereModification: p.dateDerniereModification || '', divorced: Boolean(p.divorced), quizz: Boolean(p.quizz),
   })) };
 }
 export function getFamilyToken(): string | null { return readSession()?.token ?? null; }
