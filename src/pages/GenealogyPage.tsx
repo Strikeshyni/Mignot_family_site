@@ -1127,6 +1127,10 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
 
                 {isUnlocked && <div className="detail-info">
                   {selectedPerson.autresPrenoms && (<div className="detail-row"><span className="label">Autres prénoms</span><span className="value">{selectedPerson.autresPrenoms}</span></div>)}
+                  {selectedPerson.email && (<div className="detail-row"><span className="label">E-mail</span><span className="value"><a href={`mailto:${selectedPerson.email}`}>{selectedPerson.email}</a></span></div>)}
+                  {selectedPerson.telephone && (<div className="detail-row"><span className="label">Téléphone</span><span className="value"><a href={`tel:${selectedPerson.telephone.replace(/[^+\\d]/g, '')}`}>{selectedPerson.telephone}</a></span></div>)}
+                  {selectedPerson.poste && (<div className="detail-row"><span className="label">Poste</span><span className="value">{selectedPerson.poste}</span></div>)}
+                  {selectedPerson.entreprise && (<div className="detail-row"><span className="label">Entreprise</span><span className="value">{selectedPerson.entreprise}</span></div>)}
                   {selectedPerson.maison && (<div className="detail-row"><span className="label">Maison</span><span className="value">{selectedPerson.maison}</span></div>)}
                   {selectedPerson.sexe && (<div className="detail-row"><span className="label">Sexe</span><span className="value">{(() => {
                     const sex = selectedPerson.sexe.trim().toUpperCase();
