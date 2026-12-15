@@ -10,6 +10,7 @@ interface Props {
   persons: Person[];
   initialId?: string; // personne présélectionnée (ouverture depuis sa fiche)
   onClose: () => void;
+  onDataUpdated: () => Promise<void>;
 }
 
 type DateParts = { jour: string; mois: string; annee: string };
@@ -89,7 +90,7 @@ function DateFields({ legend, value, onChange }: { legend: string; value: DatePa
   );
 }
 
-export default function SuggestionForm({ persons, initialId, onClose }: Props) {
+export default function SuggestionForm({ persons, initialId, onClose, onDataUpdated }: Props) {
   const personMap = useMemo(() => new Map(persons.map(p => [p.id, p])), [persons]);
   const houses = useMemo(
     () => Array.from(new Set(persons.map(p => p.maison).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr')),
@@ -206,7 +207,12 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
 
     setStatus('sending');
     try {
-      setStatus(await sendSuggestion(suggestion, persons));
+      const result = await sendSuggestion(suggestion, persons);
+      setStatus(result);
+      if (result === 'sheet') {
+        // Laisse le serveur terminer l'écriture puis actualise l'arbre sans recharger la page.
+        await onDataUpdated();
+      }
     } catch (err) {
       console.error('Envoi de la proposition impossible :', err);
       setFallback(describeSuggestion(suggestion, persons));
@@ -214,12 +220,6 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
       setStatus('failed');
     }
   };
-
-  useEffect(() => {
-    if (status !== 'sheet') return;
-    const timer = window.setTimeout(() => window.location.reload(), 1200);
-    return () => window.clearTimeout(timer);
-  }, [status]);
 
   const copy = () => {
     navigator.clipboard?.writeText(`${fallback.subject}\n\n${fallback.body}`).then(() => setCopied(true), () => setCopied(false));
@@ -239,7 +239,7 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
           <div className="suggestion-body">
             <p>
               {status === 'sheet'
-                ? "✅ Merci ! L'information est enregistrée. Elle apparaîtra dans l'arbre à la prochaine mise à jour du site."
+                ? "✅ Merci ! L'information est enregistrée. L'arbre vient d'être actualisé automatiquement."
                 : "✅ Merci ! Votre proposition a été envoyée par mail. Elle apparaîtra dans l'arbre après vérification."}
             </p>
             <button type="button" className="suggestion-submit" onClick={onClose}>Fermer</button>
