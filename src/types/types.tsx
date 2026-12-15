@@ -5,6 +5,10 @@ export interface Person {
   nomNaissance: string;
   prenom: string;
   autresPrenoms: string;
+  email?: string;
+  telephone?: string;
+  poste?: string;
+  entreprise?: string;
   dateNaissance: string;
   jourMoisNaissance: string;
   dateDeces: string;
