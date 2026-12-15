@@ -898,12 +898,16 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
 
   const nodes = useMemo(() => persons.map(p => {
     const point = activeLayout.get(p.id) || { x: 0, y: 0, level: 0 };
-    const isFemale = p.sexe?.toUpperCase() === 'F';
+    const sex = p.sexe?.trim().toUpperCase() ?? '';
+    const isFemale = sex === 'F';
+    const isNonBinary = ['X', 'NB', 'NON BINAIRE', 'NON-BINAIRE'].includes(sex);
+    const isOther = ['A', 'AUTRE'].includes(sex);
     const isSelected = selectedPerson?.id === p.id;
     const { displayDate, ageText } = getFormattedDateAndAge(p);
     const name = getDisplayName(p);
     const shortName = truncate(name, `600 11px ${FONT}`);
-    const stroke = isFemale ? '#d98293' : '#7b9cb8';
+    const cardFill = isFemale ? '#fcf0f2' : isNonBinary ? '#eeeeee' : isOther ? '#e2e2e2' : '#f0f4f8';
+    const stroke = isFemale ? '#d98293' : isNonBinary ? '#929292' : isOther ? '#777777' : '#7b9cb8';
     return (
       <g
         key={p.id}
@@ -919,7 +923,7 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
         <title>{[name, ...(isUnlocked ? [displayDate, ageText] : [])].filter(Boolean).join(' · ')}</title>
         {viewMode === 'tree' ? (
           <>
-            <rect x={-CARD_WIDTH / 2} y={-70} width={CARD_WIDTH} height={80} rx={12} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 3.5 : 1.5} />
+            <rect x={-CARD_WIDTH / 2} y={-70} width={CARD_WIDTH} height={80} rx={12} fill={cardFill} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 3.5 : 1.5} />
             <clipPath id={`clip-${p.id}`}><circle cx="0" cy="-70" r={PHOTO_RADIUS} /></clipPath>
             <circle cx="0" cy="-70" r={PHOTO_RADIUS} fill="#e5dacb" />
             <image data-photo-id={p.id} href={getPhotoUrl(p.id)} x={-PHOTO_RADIUS} y={-70 - PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
@@ -930,7 +934,7 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
           </>
         ) : (
           <>
-            <circle r={NODE_RADIUS} fill={isFemale ? '#fcf0f2' : '#f0f4f8'} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 4 : 2} />
+            <circle r={NODE_RADIUS} fill={cardFill} stroke={isSelected ? '#7a2035' : stroke} strokeWidth={isSelected ? 4 : 2} />
             <clipPath id={`clip-${p.id}`}><circle cx="0" cy="-19" r={PHOTO_RADIUS} /></clipPath>
             <circle cx="0" cy="-19" r={PHOTO_RADIUS} fill="#e5dacb" />
             <image data-photo-id={p.id} href={getPhotoUrl(p.id)} x={-PHOTO_RADIUS} y={-19 - PHOTO_RADIUS} width={PHOTO_DIAMETER} height={PHOTO_DIAMETER} clipPath={`url(#clip-${p.id})`} preserveAspectRatio="xMidYMid slice" />
@@ -1124,7 +1128,14 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
                 {isUnlocked && <div className="detail-info">
                   {selectedPerson.autresPrenoms && (<div className="detail-row"><span className="label">Autres prénoms</span><span className="value">{selectedPerson.autresPrenoms}</span></div>)}
                   {selectedPerson.maison && (<div className="detail-row"><span className="label">Maison</span><span className="value">{selectedPerson.maison}</span></div>)}
-                  {selectedPerson.sexe && (<div className="detail-row"><span className="label">Sexe</span><span className="value">{selectedPerson.sexe.toUpperCase() === 'F' ? 'Femme' : 'Homme'}</span></div>)}
+                  {selectedPerson.sexe && (<div className="detail-row"><span className="label">Sexe</span><span className="value">{(() => {
+                    const sex = selectedPerson.sexe.trim().toUpperCase();
+                    if (sex === 'F') return 'Femme';
+                    if (['H', 'M'].includes(sex)) return 'Homme';
+                    if (['X', 'NB', 'NON BINAIRE', 'NON-BINAIRE'].includes(sex)) return 'Non binaire';
+                    if (['A', 'AUTRE'].includes(sex)) return 'Autre';
+                    return selectedPerson.sexe;
+                  })()}</span></div>)}
                   {selectedPerson.dateNaissance && (<div className="detail-row"><span className="label">Naissance</span><span className="value">{selectedPerson.jourMoisNaissance ? `${selectedPerson.jourMoisNaissance}/` : ''}{selectedPerson.dateNaissance}</span></div>)}
                   {selectedPerson.dateDeces && (<div className="detail-row"><span className="label">Décès</span><span className="value">{selectedPerson.jourMoisDeces ? `${selectedPerson.jourMoisDeces}/` : ''}{selectedPerson.dateDeces}</span></div>)}
                 </div>}
