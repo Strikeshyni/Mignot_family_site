@@ -175,3 +175,17 @@
   .sub-controls .suggest-text { display: none; }
   .sub-controls .suggest-btn { padding: 0; }
 }
+
+/* Dans la fiche personne, le bouton d'information occupe toute la largeur sur téléphone. */
+@media (max-width: 800px) {
+  .detail-panel-inner > .suggest-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 14px;
+    box-sizing: border-box;
+    text-align: center;
+  }
+}
