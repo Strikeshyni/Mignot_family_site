@@ -363,6 +363,14 @@
   .zoom-controls.panel-open { right: 12px; bottom: calc(48% + 12px); }
 }
 
+.last-modified {
+  font-size: 0.75rem;
+  color: #888;
+  margin-top: 6px;
+  margin-bottom: 10px;
+  font-style: italic;
+}
+
 /* Téléphone en paysage : fiche sur le côté */
 @media (max-height: 500px) and (min-width: 801px) {
   .detail-photo-wrap { height: 120px; }

@@ -1146,7 +1146,12 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
 
                 {isUnlocked && selectedPerson.dateDeces.trim() === "" && isOlderThanOneYear(selectedPerson.dateDerniereModification) && (
                   <div className="stale-record-banner" role="status">
-                    ⚠️ Cette fiche n’a pas été mise à jour depuis plus d’un an. Certaines informations peuvent ne plus être à jour.
+                    ⚠️ Cette fiche n’a pas été mise à jour depuis plus d’un an.
+                  </div>
+                )}
+                {isUnlocked && selectedPerson.dateDeces.trim() === "" && (
+                  <div className="last-modified">
+                    Dernière modification : {formatLastModified(selectedPerson.dateDerniereModification)}
                   </div>
                 )}
                 {isUnlocked && <div className="detail-info">
