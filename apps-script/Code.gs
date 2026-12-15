@@ -169,6 +169,11 @@ function reply(content) {
 function clean(value) {
   return String(value || '').replace(/[,;"\r\n\t]+/g, ' ').trim().replace(/^[=+\-@\s]+/, '').slice(0, 80);
 }
+function cleanDirectoryField(value) {
+  const text = String(value || '').replace(/[,;"\r\n\t]+/g, ' ').trim().slice(0, 120);
+  // Les champs sont écrits au format texte ; neutralise aussi les préfixes de formule.
+  return /^[=\-@]/.test(text) ? "'" + text : text;
+}
 function apply(data) {
   const book = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = book.getSheets().find(function (s) {
@@ -209,7 +214,7 @@ function apply(data) {
   const record = {};
   KEYS.forEach(function (k) {
     record[k] = OPTIONAL_KEYS.indexOf(k) >= 0
-      ? String(data.personne[k] || '').replace(/[,;"\\r\\n\\t]+/g, ' ').trim().slice(0, 120)
+      ? cleanDirectoryField(data.personne[k])
       : clean(data.personne[k]);
   });
   let row, changed;
