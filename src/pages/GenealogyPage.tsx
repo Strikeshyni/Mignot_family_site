@@ -37,6 +37,25 @@ type Transform = { x: number; y: number; scale: number };
 
 const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
+function parseLastModified(value?: string): Date | null {
+  if (!value) return null;
+  const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+function formatLastModified(value?: string): string {
+  const date = parseLastModified(value);
+  return date ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(date) : 'Date de dernière modification inconnue';
+}
+function isOlderThanOneYear(value?: string): boolean {
+  const date = parseLastModified(value);
+  if (!date) return false;
+  const oneYearAgo = new Date();
+  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+  return date < oneYearAgo;
+}
+
 const clampScale = (s: number) => Math.max(MIN_SCALE, Math.min(s, MAX_SCALE));
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -1125,7 +1144,13 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
                   </div>
                 ))}
 
+                {isUnlocked && selectedPerson.dateDeces.trim() === "" && isOlderThanOneYear(selectedPerson.dateDerniereModification) && (
+                  <div className="stale-record-banner" role="status">
+                    ⚠️ Cette fiche n’a pas été mise à jour depuis plus d’un an. Certaines informations peuvent ne plus être à jour.
+                  </div>
+                )}
                 {isUnlocked && <div className="detail-info">
+                  <div className="detail-row"><span className="label">Dernière modification</span><span className="value">{formatLastModified(selectedPerson.dateDerniereModification)}</span></div>
                   {selectedPerson.autresPrenoms && (<div className="detail-row"><span className="label">Autres prénoms</span><span className="value">{selectedPerson.autresPrenoms}</span></div>)}
                   {selectedPerson.email && (<div className="detail-row"><span className="label">E-mail</span><span className="value"><a href={`mailto:${selectedPerson.email}`}>{selectedPerson.email}</a></span></div>)}
                   {selectedPerson.telephone && (<div className="detail-row"><span className="label">Téléphone</span><span className="value"><a href={`tel:${selectedPerson.telephone.replace(/[^\d+]/g, '')}`}>{selectedPerson.telephone}</a></span></div>)}
