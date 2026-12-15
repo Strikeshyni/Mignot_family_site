@@ -10,13 +10,14 @@ interface Props {
   persons: Person[];
   initialId?: string; // personne présélectionnée (ouverture depuis sa fiche)
   onClose: () => void;
+  onDataUpdated: () => Promise<void>;
 }
 
 type DateParts = { jour: string; mois: string; annee: string };
 
 const EMPTY_DATE: DateParts = { jour: '', mois: '', annee: '' };
 
-async function resizePhoto(file: File): Promise<{ full: string; thumbnail: string }> {
+async function resizePhoto(file: File): Promise<string> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     throw new Error('Choisissez une image JPG, PNG ou WebP.');
   }
@@ -37,14 +38,7 @@ async function resizePhoto(file: File): Promise<{ full: string; thumbnail: strin
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
   const output = canvas.toDataURL('image/jpeg', 0.78);
   if (output.length > 6.5 * 1024 * 1024) throw new Error('La photo compressée reste trop volumineuse.');
-  const thumbScale = Math.min(1, 360 / Math.max(canvas.width, canvas.height));
-  const thumbnailCanvas = document.createElement('canvas');
-  thumbnailCanvas.width = Math.max(1, Math.round(canvas.width * thumbScale));
-  thumbnailCanvas.height = Math.max(1, Math.round(canvas.height * thumbScale));
-  const thumbnailContext = thumbnailCanvas.getContext('2d');
-  if (!thumbnailContext) throw new Error('Impossible de créer la miniature.');
-  thumbnailContext.drawImage(canvas, 0, 0, thumbnailCanvas.width, thumbnailCanvas.height);
-  return { full: output, thumbnail: thumbnailCanvas.toDataURL('image/jpeg', 0.72) };
+  return output;
 }
 
 // La virgule, le point-virgule, les guillemets et les retours à la ligne casseraient le CSV
@@ -96,7 +90,7 @@ function DateFields({ legend, value, onChange }: { legend: string; value: DatePa
   );
 }
 
-export default function SuggestionForm({ persons, initialId, onClose }: Props) {
+export default function SuggestionForm({ persons, initialId, onClose, onDataUpdated }: Props) {
   const personMap = useMemo(() => new Map(persons.map(p => [p.id, p])), [persons]);
   const houses = useMemo(
     () => Array.from(new Set(persons.map(p => p.maison).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr')),
@@ -195,12 +189,9 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
     if (problem) return;
 
     let photoData: string | undefined;
-    let photoThumbnailData: string | undefined;
     if (photoFile) {
       try {
-        const resized = await resizePhoto(photoFile);
-        photoData = resized.full;
-        photoThumbnailData = resized.thumbnail;
+        photoData = await resizePhoto(photoFile);
       }
       catch (err) { setError(err instanceof Error ? err.message : 'Photo illisible.'); return; }
     }
@@ -208,7 +199,6 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
     const suggestion: Suggestion = {
       type: mode,
       photoData,
-      photoThumbnailData,
       auteur: clean(auteur),
       message: message.trim(),
       personne: record,
@@ -217,7 +207,17 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
 
     setStatus('sending');
     try {
-      setStatus(await sendSuggestion(suggestion, persons));
+      const result = await sendSuggestion(suggestion, persons);
+      setStatus(result);
+      if (result === 'sheet') {
+        // Laisse le serveur terminer l'écriture puis actualise l'arbre sans recharger la page.
+        try {
+          await onDataUpdated();
+        } catch (refreshError) {
+          // La proposition est déjà enregistrée : un échec de rafraîchissement ne doit pas la déclarer échouée.
+          console.error('Actualisation silencieuse de la généalogie impossible :', refreshError);
+        }
+      }
     } catch (err) {
       console.error('Envoi de la proposition impossible :', err);
       setFallback(describeSuggestion(suggestion, persons));
@@ -225,12 +225,6 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
       setStatus('failed');
     }
   };
-
-  useEffect(() => {
-    if (status !== 'sheet') return;
-    const timer = window.setTimeout(() => window.location.reload(), 1200);
-    return () => window.clearTimeout(timer);
-  }, [status]);
 
   const copy = () => {
     navigator.clipboard?.writeText(`${fallback.subject}\n\n${fallback.body}`).then(() => setCopied(true), () => setCopied(false));
@@ -250,7 +244,7 @@ export default function SuggestionForm({ persons, initialId, onClose }: Props) {
           <div className="suggestion-body">
             <p>
               {status === 'sheet'
-                ? "✅ Merci ! L'information est enregistrée. Elle apparaîtra dans l'arbre à la prochaine mise à jour du site."
+                ? "✅ Merci ! L'information est enregistrée. L'arbre vient d'être actualisé automatiquement."
                 : "✅ Merci ! Votre proposition a été envoyée par mail. Elle apparaîtra dans l'arbre après vérification."}
             </p>
             <button type="button" className="suggestion-submit" onClick={onClose}>Fermer</button>

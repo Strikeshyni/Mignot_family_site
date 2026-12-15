@@ -22,4 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment files and private migration inputs
 .env
+scripts/.env.migration
+scripts/photos/
+*.service-account.json

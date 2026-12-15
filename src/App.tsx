@@ -19,17 +19,24 @@ export default function App() {
   const [unlocking, setUnlocking] = useState(false);
   const [page, setPage] = useState<Page>('genealogie');
 
-  const refreshTree = useCallback(async () => {
+  const refreshTree = useCallback(async (preservePhotos = false) => {
     const data = await loadGenealogy();
     setIsUnlocked(data.unlocked);
     if (data.unlocked) {
-      clearFamilyPhotos();
-      // Les métadonnées sont récupérées en arrière-plan ; les images seront chargées à la demande.
-      void prepareFamilyPhotoManifest().catch(error => console.error('Index des photos Drive indisponible :', error));
+      if (!preservePhotos) {
+        clearFamilyPhotos();
+        // Les métadonnées sont récupérées en arrière-plan ; les images seront chargées à la demande.
+        void prepareFamilyPhotoManifest().catch(error => console.error('Index des photos Cloudflare R2 indisponible :', error));
+      }
     } else { clearFamilyPhotos(); void clearFamilyPhotoCache(); }
     setPersons(data.persons);
     return data;
   }, []);
+
+  const refreshTreeSilently = useCallback(async () => {
+    // Recharge uniquement les données : pas d'écran de chargement, pas de reset des photos.
+    await refreshTree(true);
+  }, [refreshTree]);
 
   useEffect(() => {
     let active = true;
@@ -150,7 +157,7 @@ export default function App() {
       </nav>
       <div className="page-body">
         <div className="page" hidden={page !== 'genealogie'}>
-          <GenealogyPage persons={persons} isUnlocked={isUnlocked} />
+          <GenealogyPage persons={persons} isUnlocked={isUnlocked} onDataUpdated={refreshTreeSilently} />
         </div>
         {isUnlocked && page === 'jeux' && (
           <div className="page"><GamesPage persons={persons} /></div>
