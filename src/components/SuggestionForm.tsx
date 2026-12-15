@@ -365,7 +365,16 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
                 <h3>Liens familiaux</h3>
                 <PersonPicker label="Père" all={persons} persons={others.filter(p => p.sexe.toUpperCase() !== 'F')} value={form.pere} onChange={(id) => set('pere', id)} />
                 <PersonPicker label="Mère" all={persons} persons={others.filter(p => p.sexe.toUpperCase() !== 'H')} value={form.mere} onChange={(id) => set('mere', id)} />
-                <PersonPicker label="Conjoint(e)" all={persons} persons={others} value={form.conjoint} onChange={(id) => set('conjoint', id)} />
+                <PersonPicker
+                  label="Conjoint(e)"
+                  all={persons}
+                  persons={others}
+                  value={form.conjoint}
+                  onChange={(id) => {
+                    if (id !== form.conjoint) set('divorced', false);
+                    set('conjoint', id);
+                  }}
+                />
                 <label className="divorced-checkbox">
                   <input
                     type="checkbox"
