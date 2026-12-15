@@ -20,9 +20,11 @@ const COLUMNS = {
   id: 'ID', nomNaissance: 'Nom naissance', prenom: 'Prénom', autresPrenoms: 'Autres prénoms',
   dateNaissance: 'Date naissance', jourMoisNaissance: 'Jour/mois naissance',
   dateDeces: 'Date décès', jourMoisDeces: 'Jour/mois décès', mere: 'Mère', pere: 'Père',
-  conjoint: 'Conjoint', sexe: 'Sexe', maison: 'Maison', divorce: 'Divorcé', quizz: 'Quizz',
+  conjoint: 'Conjoint', sexe: 'Sexe', maison: 'Maison', email: 'Adresse mail', telephone: 'Téléphone',
+  poste: 'Poste', entreprise: 'Entreprise', divorce: 'Divorcé', quizz: 'Quizz',
 };
 const KEYS = Object.keys(COLUMNS);
+const OPTIONAL_KEYS = ['email', 'telephone', 'poste', 'entreprise'];
 
 function doGet(e) {
   try {
@@ -126,17 +128,19 @@ function readPeople() {
   const headers = values[0].map(function (h) { return h.trim(); });
   const col = function (key) {
     const index = headers.indexOf(COLUMNS[key]);
+    if (index < 0 && OPTIONAL_KEYS.indexOf(key) >= 0) return -1;
     if (index < 0) throw new Error('Colonne manquante : ' + COLUMNS[key]);
     return index;
   };
   return values.slice(1).filter(function (row) { return row[col('id')].trim(); }).map(function (row) {
     const raw = {};
-    KEYS.forEach(function (key) { raw[key] = row[col(key)].trim(); });
+    KEYS.forEach(function (key) { const index = col(key); raw[key] = index < 0 ? '' : (row[index] || '').trim(); });
     return {
       id: raw.id, nomNaissance: raw.nomNaissance, prenom: raw.prenom, autresPrenoms: raw.autresPrenoms,
       dateNaissance: raw.dateNaissance, jourMoisNaissance: raw.jourMoisNaissance,
       dateDeces: raw.dateDeces, jourMoisDeces: raw.jourMoisDeces, mere: raw.mere, pere: raw.pere,
       conjoint: raw.conjoint, sexe: raw.sexe, maison: raw.maison,
+      email: raw.email, telephone: raw.telephone, poste: raw.poste, entreprise: raw.entreprise,
       divorced: truthy(raw.divorce), quizz: truthy(raw.quizz)
     };
   });
@@ -172,8 +176,16 @@ function apply(data) {
     return first.indexOf('ID') >= 0 && first.indexOf('Prénom') >= 0;
   });
   if (!sheet) throw new Error('aucun onglet avec les colonnes ID et Prénom');
+  let headers = sheet.getDataRange().getDisplayValues()[0].map(function (h) { return h.trim(); });
+  OPTIONAL_KEYS.forEach(function (key) {
+    if (headers.indexOf(COLUMNS[key]) < 0) {
+      const nextColumn = headers.length + 1;
+      sheet.getRange(1, nextColumn).setValue(COLUMNS[key]);
+      headers.push(COLUMNS[key]);
+    }
+  });
   const values = sheet.getDataRange().getDisplayValues();
-  const headers = values[0].map(function (h) { return h.trim(); });
+  headers = values[0].map(function (h) { return h.trim(); });
   const col = function (key) {
     const i = headers.indexOf(COLUMNS[key]);
     if (i < 0) throw new Error('colonne manquante : ' + COLUMNS[key]);
@@ -190,12 +202,16 @@ function apply(data) {
     if (before === value) return;
     history.appendRow([new Date(), clean(data.auteur), get(row, 'id'), COLUMNS[key], "'" + before, "'" + value]);
     const cell = sheet.getRange(row + 1, col(key) + 1);
-    if (key.indexOf('jourMois') === 0) cell.setNumberFormat('@');
+    if (key.indexOf('jourMois') === 0 || OPTIONAL_KEYS.indexOf(key) >= 0) cell.setNumberFormat('@');
     cell.setValue(value);
     values[row][col(key)] = value;
   };
   const record = {};
-  KEYS.forEach(function (k) { record[k] = clean(data.personne[k]); });
+  KEYS.forEach(function (k) {
+    record[k] = OPTIONAL_KEYS.indexOf(k) >= 0
+      ? String(data.personne[k] || '').replace(/[,;"\\r\\n\\t]+/g, ' ').trim().slice(0, 120)
+      : clean(data.personne[k]);
+  });
   let row, changed;
   if (data.type === 'ajout') {
     const twin = values.some(function (r, i) {
