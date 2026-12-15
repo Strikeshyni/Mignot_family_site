@@ -166,9 +166,26 @@
   bottom: calc(12px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8px;
   z-index: 5;
   transition: right 0.3s ease, bottom 0.3s ease;
+}
+
+.graph-view-switch {
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  box-shadow: 0 4px 12px rgba(59, 45, 40, 0.15);
+}
+.graph-view-switch button {
+  width: 38px;
+  min-height: 36px;
+  padding: 0;
+}
+.graph-view-switch svg {
+  width: 19px;
+  height: 19px;
 }
 
 .zoom-controls.panel-open { right: 372px; }
@@ -286,8 +303,41 @@
 
 /* --- Téléphone : fiche en bas de l'écran --- */
 @media (max-width: 800px) {
+  .sub-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 12px;
+  }
   .badge { display: none; }
-  .search-box { max-width: none; }
+  .search-box {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+    order: 0;
+  }
+  .search-input {
+    height: 44px;
+    padding: 0 14px;
+  }
+  .select-input {
+    flex: 1 1 auto;
+    max-width: none;
+    min-width: 0;
+    height: 40px;
+    order: 1;
+  }
+  .suggest-btn {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    order: 2;
+  }
+  .suggest-btn .suggest-text { display: none; }
 
   .detail-panel {
     top: auto;
