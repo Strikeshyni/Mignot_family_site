@@ -2,7 +2,7 @@ import type { Person } from '../types/types';
 
 export const GENEALOGY_API_URL = import.meta.env.VITE_GENEALOGY_API_URL ?? 'https://script.google.com/macros/s/AKfycbzAejPUZq9zJEL9Cs28F2eJ5Lht7-Qh7rBoC6MnNKTVGjRaMz0Qk30pSFGGuBbxwc7Rmw/exec';
 const TOKEN_KEY = 'mignot_family_session_v1';
-const PHOTO_DB = 'mignot-family-private-photos';
+const PHOTO_DB = 'mignot-family-private-photos-originals-v2';
 const PHOTO_STORE = 'photos';
 type ApiPerson = Partial<Person> & { id: string; prenom: string };
 type ApiResponse = { success?: boolean; token?: string; expiresAt?: number; persons?: ApiPerson[]; access?: string; message?: string; photos?: Record<string, string>; manifest?: Record<string, number>; photoToken?: string; photoTokenExpiresAt?: number };
@@ -181,7 +181,7 @@ export async function loadFamilyPhotos(ids: string[], onBatch?: (photos: Record<
   return result;
 }
 
-/** Copie l'original et sa miniature dans R2 après l'enregistrement Drive via Apps Script. */
+/** Copie uniquement l'original dans R2 après l'enregistrement Drive via Apps Script. */
 export async function uploadFamilyPhoto(personId: string, fullDataUrl: string): Promise<void> {
   if (!readSession()) throw new Error('Authentification familiale requise.');
   if (!/^ID-\d+$/i.test(personId)) throw new Error('Identifiant de personne invalide.');
