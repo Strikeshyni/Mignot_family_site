@@ -149,7 +149,7 @@ function bytesToDataUrl(bytes: Uint8Array): Promise<string> {
   });
 }
 
-/** Télécharge les miniatures R2 en parallèle avec cache mémoire + IndexedDB. */
+/** Télécharge les photos originales R2 en parallèle avec cache mémoire + IndexedDB. */
 export async function loadFamilyPhotos(ids: string[], onBatch?: (photos: Record<string, string>) => void): Promise<Record<string, string>> {
   if (!readSession()) return {};
   const uniqueIds = Array.from(new Set(ids)).filter(id => Boolean(photoManifest[id]));
@@ -166,7 +166,7 @@ export async function loadFamilyPhotos(ids: string[], onBatch?: (photos: Record<
   for (let offset = 0; offset < missing.length; offset += concurrency) {
     const batch = missing.slice(offset, offset + concurrency);
     const downloaded = await Promise.all(batch.map(async id => {
-      const response = await photoRequest(`/photo/${encodeURIComponent(id)}/thumb.jpg`);
+      const response = await photoRequest(`/photo/${encodeURIComponent(id)}/original.jpg`);
       const bytes = new Uint8Array(await response.arrayBuffer());
       return [id, await bytesToDataUrl(bytes)] as const;
     }));
@@ -182,18 +182,15 @@ export async function loadFamilyPhotos(ids: string[], onBatch?: (photos: Record<
 }
 
 /** Copie l'original et sa miniature dans R2 après l'enregistrement Drive via Apps Script. */
-export async function uploadFamilyPhoto(personId: string, fullDataUrl: string, thumbnailDataUrl: string): Promise<void> {
+export async function uploadFamilyPhoto(personId: string, fullDataUrl: string): Promise<void> {
   if (!readSession()) throw new Error('Authentification familiale requise.');
   if (!/^ID-\d+$/i.test(personId)) throw new Error('Identifiant de personne invalide.');
   const toBlob = async (dataUrl: string) => (await fetch(dataUrl)).blob();
-  const [fullBlob, thumbBlob] = await Promise.all([toBlob(fullDataUrl), toBlob(thumbnailDataUrl)]);
-  await Promise.all([
-    photoRequest(`/photo/${encodeURIComponent(personId)}/original.jpg`, 'PUT', fullBlob),
-    photoRequest(`/photo/${encodeURIComponent(personId)}/thumb.jpg`, 'PUT', thumbBlob),
-  ]);
+  const fullBlob = await toBlob(fullDataUrl);
+  await photoRequest(`/photo/${encodeURIComponent(personId)}/original.jpg`, 'PUT', fullBlob);
   const updatedAt = Date.now();
   photoManifest[personId] = updatedAt;
-  const dataUrl = await bytesToDataUrl(new Uint8Array(await thumbBlob.arrayBuffer()));
+  const dataUrl = await bytesToDataUrl(new Uint8Array(await fullBlob.arrayBuffer()));
   await writeCachedPhoto(personId, updatedAt, dataUrl);
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('family-photo-manifest-ready'));
 }
