@@ -37,6 +37,25 @@ type Transform = { x: number; y: number; scale: number };
 
 const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
+function parseLastModified(value?: string): Date | null {
+  if (!value) return null;
+  const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+function formatLastModified(value?: string): string {
+  const date = parseLastModified(value);
+  return date ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(date) : 'Date de dernière modification inconnue';
+}
+function isOlderThanOneYear(value?: string): boolean {
+  const date = parseLastModified(value);
+  if (!date) return false;
+  const oneYearAgo = new Date();
+  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+  return date < oneYearAgo;
+}
+
 const clampScale = (s: number) => Math.max(MIN_SCALE, Math.min(s, MAX_SCALE));
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -1125,6 +1144,11 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
                   </div>
                 ))}
 
+                {isUnlocked && selectedPerson.dateDeces.trim() === "" && isOlderThanOneYear(selectedPerson.dateDerniereModification) && (
+                  <div className="stale-record-banner" role="status">
+                    ⚠️ Cette fiche n’a pas été mise à jour depuis plus d’un an. Certaines informations peuvent ne plus être à jour.
+                  </div>
+                )}
                 {isUnlocked && <div className="detail-info">
                   {selectedPerson.dateNaissance && (<div className="detail-row"><span className="label">Naissance</span><span className="value">{selectedPerson.jourMoisNaissance ? `${selectedPerson.jourMoisNaissance}/` : ''}{selectedPerson.dateNaissance}</span></div>)}
                   {selectedPerson.dateDeces && (<div className="detail-row"><span className="label">Décès</span><span className="value">{selectedPerson.jourMoisDeces ? `${selectedPerson.jourMoisDeces}/` : ''}{selectedPerson.dateDeces}</span></div>)}
