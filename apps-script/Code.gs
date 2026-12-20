@@ -26,7 +26,6 @@ const COLUMNS = {
 const KEYS = Object.keys(COLUMNS);
 const OPTIONAL_KEYS = ['email', 'telephone', 'poste', 'entreprise'];
 const LAST_MODIFIED_COLUMN = 'Dernière modification';
-const ARCHIVED_COLUMN = 'Archivée';
 
 function doGet(e) {
   try {
@@ -89,9 +88,14 @@ function doPost(e) {
 
     if (!validSession(data.token)) throw new Error('Session expirée. Saisis à nouveau le code familial.');
     lock.waitLock(10000);
-    if (data.action === 'archivePerson') {
-      const result = archivePerson(data.id, data.auteur);
-      return reply({ success: true, archived: true, personId: result.personId });
+    if (data.action === 'deleteRequest') {
+      const id = String(data.id || '').trim();
+      const name = String(data.name || '').trim().slice(0, 200);
+      const author = String(data.author || 'Non renseigné').trim().slice(0, 120);
+      if (!/^ID-\d+$/i.test(id) || !name) throw new Error('Demande de suppression invalide.');
+      MailApp.sendEmail(EMAIL, 'Demande de suppression définitive — ' + name,
+        'Une demande de suppression manuelle a été envoyée depuis le site familial.\\n\\nPersonne : ' + name + '\\nIdentifiant : ' + id + '\\nDemandeur : ' + author + '\\n\\nAucune donnée Google Sheets n’a été supprimée. Vérifier la demande avant toute suppression manuelle.');
+      return reply({ success: true, emailSent: true });
     }
     if (data.type !== 'ajout' && data.type !== 'modification') throw new Error('Type inconnu');
 
@@ -122,37 +126,6 @@ function doPost(e) {
   }
 }
 
-function archivePerson(personId, author) {
-  const id = String(personId || '').trim();
-  if (!/^ID-\d+$/i.test(id)) throw new Error('Identifiant de personne invalide.');
-  const book = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = book.getSheets().find(function (s) {
-    const first = s.getRange(1, 1, 1, Math.max(1, s.getLastColumn())).getDisplayValues()[0];
-    return first.indexOf('ID') >= 0 && first.indexOf('Prénom') >= 0;
-  });
-  if (!sheet) throw new Error('Onglet généalogie introuvable.');
-  let headers = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getDisplayValues()[0].map(function (h) { return h.trim(); });
-  if (headers.indexOf(ARCHIVED_COLUMN) < 0) {
-    sheet.getRange(1, headers.length + 1).setValue(ARCHIVED_COLUMN);
-    headers.push(ARCHIVED_COLUMN);
-  }
-  const idColumn = headers.indexOf('ID') + 1;
-  const archiveColumn = headers.indexOf(ARCHIVED_COLUMN) + 1;
-  const values = sheet.getDataRange().getDisplayValues();
-  const rowIndex = values.findIndex(function (row, index) { return index > 0 && row[idColumn - 1].trim() === id; });
-  if (rowIndex < 0) throw new Error('Personne introuvable : ' + id);
-  if (truthy(values[rowIndex][archiveColumn - 1])) return { personId: id };
-  sheet.getRange(rowIndex + 1, archiveColumn).setValue('TRUE');
-  const history = book.getSheetByName('Historique') || book.insertSheet('Historique');
-  history.appendRow([new Date(), clean(author || 'Site familial'), id, 'Archivage', 'FALSE', 'TRUE']);
-  const modifiedColumn = headers.indexOf(LAST_MODIFIED_COLUMN);
-  if (modifiedColumn >= 0) {
-    const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-    sheet.getRange(rowIndex + 1, modifiedColumn + 1).setNumberFormat('@').setValue(stamp);
-  }
-  return { personId: id };
-}
-
 function readPeople() {
   const book = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = book.getSheets().find(function (s) {
@@ -160,19 +133,16 @@ function readPeople() {
     return first.indexOf('ID') >= 0 && first.indexOf('Prénom') >= 0;
   });
   if (!sheet) throw new Error('Onglet généalogie introuvable.');
-  const firstRow = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getDisplayValues()[0].map(function (h) { return h.trim(); });
-  if (firstRow.indexOf(ARCHIVED_COLUMN) < 0) sheet.getRange(1, firstRow.length + 1).setValue(ARCHIVED_COLUMN);
   const values = sheet.getDataRange().getDisplayValues();
   if (values.length < 2) return [];
   const headers = values[0].map(function (h) { return h.trim(); });
-  const archivedIndex = headers.indexOf(ARCHIVED_COLUMN);
   const col = function (key) {
     const index = headers.indexOf(COLUMNS[key]);
     if (index < 0 && OPTIONAL_KEYS.indexOf(key) >= 0) return -1;
     if (index < 0) throw new Error('Colonne manquante : ' + COLUMNS[key]);
     return index;
   };
-  return values.slice(1).filter(function (row) { return row[col('id')].trim() && !truthy(archivedIndex < 0 ? '' : row[archivedIndex]); }).map(function (row) {
+  return values.slice(1).filter(function (row) { return row[col('id')].trim(); }).map(function (row) {
     const raw = {};
     KEYS.forEach(function (key) { const index = col(key); raw[key] = index < 0 ? '' : (row[index] || '').trim(); });
     return {
