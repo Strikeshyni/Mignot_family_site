@@ -192,12 +192,12 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
   const requestDeletion = async () => {
     const selected = personMap.get(personId);
     if (!selected) return;
-    if (!window.confirm("êtes vous sur que cette personne n'existe pas et que vous souhaitez la supprimer définitivement")) return;
+    if (!window.confirm("Êtes-vous sûr que cette personne n'existe pas et que vous souhaitez la supprimer définitivement ?")) return;
     setDeletionSending(true);
     try {
       const name = [selected.prenom, selected.nomNaissance].filter(Boolean).join(' ');
       await sendPersonDeletionRequest(selected.id, name, auteur.trim() || 'Depuis le formulaire de modification');
-      window.alert('Votre demande de suppression a été envoyée par e-mail. La fiche reste inchangée dans Google Sheets en attendant une vérification manuelle.');
+      window.alert('Votre demande de suppression a été envoyée par e-mail. La fiche reste inchangée pour le moment jusqu’à ce qu’un administrateur vérifie votre demande.');
       onClose();
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Impossible d’envoyer la demande de suppression.');
@@ -435,7 +435,7 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
                 {error && <p className="suggestion-error" role="alert">{error}</p>}
                 {mode === 'modification' && personId && (
                   <button type="button" className="person-delete-btn form-delete-btn" onClick={requestDeletion} disabled={deletionSending || status === 'sending'}>
-                    {deletionSending ? 'Envoi de la demande…' : 'Supprimer définitivement cette personne'}
+                    {deletionSending ? 'Envoi de la demande…' : 'Supprimer cette personne'}
                   </button>
                 )}
                 <button type="submit" className="suggestion-submit" disabled={status === 'sending'}>

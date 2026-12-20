@@ -695,10 +695,10 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
   // --- SÉLECTION ---
   const requestPersonDeletion = async () => {
     if (!selectedPerson) return;
-    if (!window.confirm('êtes vous sur que cette personne n\'existe pas et que vous souhaitez la supprimer définitivement')) return;
+    if (!window.confirm('Êtes vous sur que cette personne n\'existe pas et que vous souhaitez la supprimer ?')) return;
     try {
       await sendPersonDeletionRequest(selectedPerson.id, getDisplayName(selectedPerson), 'Depuis la fiche de l’arbre');
-      window.alert('Votre demande de suppression a été envoyée par e-mail. La fiche reste inchangée dans Google Sheets en attendant une vérification manuelle.');
+      window.alert('Votre demande de suppression a été envoyée par e-mail. La fiche reste inchangée pour le moment jusqu’à ce qu’un administrateur vérifie votre demande.');
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'Impossible d’envoyer la demande de suppression.');
     }
@@ -1188,7 +1188,7 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
                   ✏️ Information incorrecte ou recommandation
                 </button>}
                 {isUnlocked && <button className="person-delete-btn" onClick={requestPersonDeletion}>
-                  Supprimer définitivement
+                  Supprimer
                 </button>}
               </div>
             </>
