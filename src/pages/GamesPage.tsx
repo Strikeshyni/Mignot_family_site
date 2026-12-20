@@ -37,6 +37,7 @@ interface RoomState {
   status: 'LOBBY' | 'PLAYING' | 'LEADERBOARD' | 'FINISHED';
   currentQuestionIndex: number;
   questionEndsAt: number;
+  questionStartsAt?: number;
   createdAt?: number;
   isPrivate?: boolean;
   questions: Question[];
@@ -252,6 +253,7 @@ export default function GamesPage({ persons }: Props) {
       const current = roomRefState.current;
       if (!current || current.status !== 'PLAYING') return;
 
+      if (current.questionStartsAt && serverNow() < current.questionStartsAt) return;
       const late = serverNow() - current.questionEndsAt;
       const player = current.players[myPlayerId];
 
@@ -372,7 +374,8 @@ export default function GamesPage({ persons }: Props) {
     const changes: Record<string, unknown> = {
       status: 'PLAYING',
       currentQuestionIndex: index,
-      questionEndsAt: serverNow() + durationOf(room.questions[index]),
+      questionStartsAt: serverNow() + 3000,
+      questionEndsAt: serverNow() + 3000 + durationOf(room.questions[index]),
       answerOrder: null,
       correctAnswerOrder: null,
     };
@@ -460,6 +463,8 @@ export default function GamesPage({ persons }: Props) {
     const isCorrect = !!myPlayer?.hasAnswered && !!myPlayer.lastCorrect;
     const timedOut = !myPlayer?.hasAnswered || !!myPlayer.timedOut;
     const timeLeft = Math.min(durationOf(currentQ) / 1000, Math.max(0, Math.ceil((room.questionEndsAt - now) / 1000)));
+    const isCountdown = room.status === 'PLAYING' && !!room.questionStartsAt && now < room.questionStartsAt;
+    const countdownValue = isCountdown ? Math.max(1, Math.ceil((room.questionStartsAt! - now) / 1000)) : 0;
 
     let explanation = `La bonne réponse était : ${currentQ.correctAnswerLabel}`;
     if (currentQ.type === 'BIRTH_MONTH') {
@@ -486,7 +491,7 @@ export default function GamesPage({ persons }: Props) {
         <div className="game-card">
           <div className="game-header">
             <span>Question {room.currentQuestionIndex + 1} / {room.questions.length} · Room {room.id}</span>
-            {room.status === 'PLAYING' && (
+            {room.status === 'PLAYING' && !isCountdown && (
               <div className="header-right">
                 <span className="answered-badge">{answeredCount}/{activePlayers.length} ont répondu</span>
                 <span className={`timer-badge ${timeLeft <= 5 ? 'warning' : ''}`}>⏱️ {timeLeft}s</span>
@@ -504,151 +509,162 @@ export default function GamesPage({ persons }: Props) {
             </div>
           )}
           {error && <p className="form-error" role="alert">{error}</p>}
-          <h3 className="prompt">{currentQ.prompt}</h3>
-
-          {currentQ.photoUrl && (
-            <div className="question-photo-wrap">
-              <img src={currentQ.photoUrl} alt="Question" onError={onPhotoError} />
+          {isCountdown ? (
+            <div className="question-countdown" role="status" aria-live="assertive">
+              <span>Préparez-vous…</span>
+              <strong>{countdownValue}</strong>
             </div>
-          )}
-          {currentQ.couplePhotos && (
-            <div className="couple-photos">
-              <div className="photo-frame"><img src={currentQ.couplePhotos[0]} alt="C1" onError={onPhotoError} /></div>
-              <span className="couple-plus">+</span>
-              <div className="photo-frame"><img src={currentQ.couplePhotos[1]} alt="C2" onError={onPhotoError} /></div>
-            </div>
-          )}
-
-          {currentQ.type === 'BIRTH_MONTH' ? (
-            <div className="select-question-container">
-              <div className="month-select-wrap">
-                <select
-                  className={`month-select ${monthSelectClass}`}
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  disabled={isAnswered}
-                  aria-label="Mois de naissance"
-                >
-                  <option value="">-- Choisissez un mois --</option>
-                  {(currentQ.selectOptions ?? []).map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+          ) : (
+            <>
+            <h3 className="prompt">{currentQ.prompt}</h3>
+  
+            {currentQ.photoUrl && (
+              <div className="question-photo-wrap">
+                <img src={currentQ.photoUrl} alt="Question" onError={onPhotoError} />
               </div>
-              {!isAnswered && (
-                <button
-                  className="primary-btn validate-select-btn"
-                  disabled={!selectedMonth}
-                  onClick={() => submitAnswer(monthAnswer(currentQ, selectedMonth, false))}
-                >
-                  Valider
-                </button>
-              )}
-            </div>
-          ) : currentQ.type === 'COUNT_CHILDREN' ? (
-            <div className="slider-question-container">
-              <div className="slider-wrap">
-                <span
-                  className="slider-val"
-                  style={{
-                    color: showResults
-                      ? (sliderValue === currentQ.correctCount ? '#4caf50' : '#f44336')
-                      : (isAnswered ? '#8c7365' : 'inherit'),
-                    fontWeight: isAnswered ? 'bold' : 'normal'
-                  }}
-                >
-                  {sliderValue} enfant(s)
-                </span>
-                <input
-                  type="range"
-                  min="0"
-                  max="15"
-                  value={sliderValue}
-                  onChange={(e) => { sliderTouched.current = true; setSliderValue(parseInt(e.target.value, 10)); }}
-                  aria-label="Nombre d'enfants"
-                  disabled={isAnswered}
-                  className="children-slider"
-                />
+            )}
+            {currentQ.couplePhotos && (
+              <div className="couple-photos">
+                <div className="photo-frame"><img src={currentQ.couplePhotos[0]} alt="C1" onError={onPhotoError} /></div>
+                <span className="couple-plus">+</span>
+                <div className="photo-frame"><img src={currentQ.couplePhotos[1]} alt="C2" onError={onPhotoError} /></div>
               </div>
-              {!isAnswered && (
-                <>
-                  <div className="stepper">
-                    <button className="order-btn" aria-label="Un enfant de moins" onClick={() => { sliderTouched.current = true; setSliderValue(v => Math.max(0, v - 1)); }}>−</button>
-                    <button className="order-btn" aria-label="Un enfant de plus" onClick={() => { sliderTouched.current = true; setSliderValue(v => Math.min(15, v + 1)); }}>+</button>
-                  </div>
-                  <button className="primary-btn validate-slider-btn" onClick={() => submitAnswer(sliderAnswer(currentQ, sliderValue, false))}>Valider</button>
-                </>
-              )}
-            </div>
-          ) : currentQ.type === 'ORDER_BY_AGE' ? (
-            <div className="order-list-container">
-              <div className="order-list" onPointerMove={onDragMove} onPointerUp={() => setDraggedId(null)} onPointerCancel={() => setDraggedId(null)} onPointerLeave={() => setDraggedId(null)}>
-                {userOrder.map((person, index) => {
-                  let itemClass = '';
-                  if (showResults) {
-                    itemClass = currentQ.correctOrderIds?.[index] === person.id ? 'order-correct' : 'order-wrong';
-                  } else if (isAnswered) {
-                    itemClass = 'selected';
-                  }
-
-                  return (
-                    <div key={person.id} data-order-id={person.id} className={`order-item ${itemClass} ${draggedId === person.id ? 'dragging' : ''}`}>
-                      <div
-                        className={`order-item-content ${isAnswered ? '' : 'draggable'}`}
-                        onPointerDown={(e) => { if (!isAnswered) { e.currentTarget.releasePointerCapture(e.pointerId); setDraggedId(person.id); } }}
-                      >
-                        {!isAnswered && <span className="drag-handle" aria-hidden="true">⠿</span>}
-                        <span className="order-item-index">{index + 1}.</span>
-                        <span className="order-item-name">{getFormattedName(person)}</span>
+            )}
+  
+            {currentQ.type === 'BIRTH_MONTH' ? (
+              <div className="select-question-container">
+                <div className="month-select-wrap">
+                  <select
+                    className={`month-select ${monthSelectClass}`}
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    disabled={isAnswered}
+                    aria-label="Mois de naissance"
+                  >
+                    <option value="">-- Choisissez un mois --</option>
+                    {(currentQ.selectOptions ?? []).map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {!isAnswered && (
+                  <button
+                    className="primary-btn validate-select-btn"
+                    disabled={!selectedMonth}
+                    onClick={() => submitAnswer(monthAnswer(currentQ, selectedMonth, false))}
+                  >
+                    Valider
+                  </button>
+                )}
+              </div>
+            ) : currentQ.type === 'COUNT_CHILDREN' ? (
+              <div className="slider-question-container">
+                <div className="slider-wrap">
+                  <span
+                    className="slider-val"
+                    style={{
+                      color: showResults
+                        ? (sliderValue === currentQ.correctCount ? '#4caf50' : '#f44336')
+                        : (isAnswered ? '#8c7365' : 'inherit'),
+                      fontWeight: isAnswered ? 'bold' : 'normal'
+                    }}
+                  >
+                    {sliderValue} enfant(s)
+                  </span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="15"
+                    value={sliderValue}
+                    onChange={(e) => { sliderTouched.current = true; setSliderValue(parseInt(e.target.value, 10)); }}
+                    aria-label="Nombre d'enfants"
+                    disabled={isAnswered}
+                    className="children-slider"
+                  />
+                </div>
+                {!isAnswered && (
+                  <>
+                    <div className="stepper">
+                      <button className="order-btn" aria-label="Un enfant de moins" onClick={() => { sliderTouched.current = true; setSliderValue(v => Math.max(0, v - 1)); }}>−</button>
+                      <button className="order-btn" aria-label="Un enfant de plus" onClick={() => { sliderTouched.current = true; setSliderValue(v => Math.min(15, v + 1)); }}>+</button>
+                    </div>
+                    <button className="primary-btn validate-slider-btn" onClick={() => submitAnswer(sliderAnswer(currentQ, sliderValue, false))}>Valider</button>
+                  </>
+                )}
+              </div>
+            ) : currentQ.type === 'ORDER_BY_AGE' ? (
+              <div className="order-list-container">
+                <div className="order-list" onPointerMove={onDragMove} onPointerUp={() => setDraggedId(null)} onPointerCancel={() => setDraggedId(null)} onPointerLeave={() => setDraggedId(null)}>
+                  {userOrder.map((person, index) => {
+                    let itemClass = '';
+                    if (showResults) {
+                      itemClass = currentQ.correctOrderIds?.[index] === person.id ? 'order-correct' : 'order-wrong';
+                    } else if (isAnswered) {
+                      itemClass = 'selected';
+                    }
+  
+                    return (
+                      <div key={person.id} data-order-id={person.id} className={`order-item ${itemClass} ${draggedId === person.id ? 'dragging' : ''}`}>
+                        <div
+                          className={`order-item-content ${isAnswered ? '' : 'draggable'}`}
+                          onPointerDown={(e) => { if (!isAnswered) { e.currentTarget.releasePointerCapture(e.pointerId); setDraggedId(person.id); } }}
+                        >
+                          {!isAnswered && <span className="drag-handle" aria-hidden="true">⠿</span>}
+                          <span className="order-item-index">{index + 1}.</span>
+                          <span className="order-item-name">{getFormattedName(person)}</span>
+                        </div>
+                        {!isAnswered && (
+                          <div className="order-controls">
+                            <button className="order-btn" aria-label="Monter" onClick={() => swap(index, index - 1)} disabled={index === 0}>↑</button>
+                            <button className="order-btn" aria-label="Descendre" onClick={() => swap(index, index + 1)} disabled={index === userOrder.length - 1}>↓</button>
+                          </div>
+                        )}
                       </div>
-                      {!isAnswered && (
-                        <div className="order-controls">
-                          <button className="order-btn" aria-label="Monter" onClick={() => swap(index, index - 1)} disabled={index === 0}>↑</button>
-                          <button className="order-btn" aria-label="Descendre" onClick={() => swap(index, index + 1)} disabled={index === userOrder.length - 1}>↓</button>
+                    );
+                  })}
+                </div>
+                {!isAnswered && <button className="primary-btn validate-order-btn" onClick={() => submitAnswer(orderAnswer(currentQ, userOrder, false))}>Valider mon ordre</button>}
+              </div>
+            ) : (
+              <div className={`options-grid ${isPhotoOnlyQuestion ? 'photo-grid' : 'text-grid'}`}>
+                {options.map((opt, idx) => {
+                  let btnClass = 'option-btn';
+                  if (isPhotoOnlyQuestion) btnClass += ' photo-only-btn';
+  
+                  if (showResults) {
+                    if (opt.isCorrect) btnClass += ' correct';
+                    else if (selectedOption === idx) btnClass += ' wrong';
+                    else btnClass += ' dimmed';
+                  } else if (isAnswered) {
+                    if (selectedOption === idx) btnClass += ' selected';
+                    else btnClass += ' dimmed';
+                  }
+  
+                  return (
+                    <button
+                      key={`${room.currentQuestionIndex}-${idx}`}
+                      className={btnClass}
+                      onClick={() => submitAnswer({ isCorrect: opt.isCorrect, points: 0, timedOut: false, choice: idx })}
+                      disabled={isAnswered}
+                    >
+                      {opt.photoUrl && (
+                        <div className="option-img-wrapper">
+                          <img src={opt.photoUrl} alt={showResults ? opt.label : 'Choix'} onError={onPhotoError} />
                         </div>
                       )}
-                    </div>
+                      {(!isPhotoOnlyQuestion || showResults) && (
+                        <span className="option-label">{opt.label}</span>
+                      )}
+                    </button>
                   );
                 })}
               </div>
-              {!isAnswered && <button className="primary-btn validate-order-btn" onClick={() => submitAnswer(orderAnswer(currentQ, userOrder, false))}>Valider mon ordre</button>}
-            </div>
-          ) : (
-            <div className={`options-grid ${isPhotoOnlyQuestion ? 'photo-grid' : 'text-grid'}`}>
-              {options.map((opt, idx) => {
-                let btnClass = 'option-btn';
-                if (isPhotoOnlyQuestion) btnClass += ' photo-only-btn';
-
-                if (showResults) {
-                  if (opt.isCorrect) btnClass += ' correct';
-                  else if (selectedOption === idx) btnClass += ' wrong';
-                  else btnClass += ' dimmed';
-                } else if (isAnswered) {
-                  if (selectedOption === idx) btnClass += ' selected';
-                  else btnClass += ' dimmed';
-                }
-
-                return (
-                  <button
-                    key={`${room.currentQuestionIndex}-${idx}`}
-                    className={btnClass}
-                    onClick={() => submitAnswer({ isCorrect: opt.isCorrect, points: 0, timedOut: false, choice: idx })}
-                    disabled={isAnswered}
-                  >
-                    {opt.photoUrl && (
-                      <div className="option-img-wrapper">
-                        <img src={opt.photoUrl} alt={showResults ? opt.label : 'Choix'} onError={onPhotoError} />
-                      </div>
-                    )}
-                    {(!isPhotoOnlyQuestion || showResults) && (
-                      <span className="option-label">{opt.label}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            )}
+  
+  
+            </>
           )}
 
           {room.status === 'PLAYING' && myPlayer?.hasAnswered && (
