@@ -39,6 +39,11 @@ export async function loadGenealogy(): Promise<{ persons: Person[]; unlocked: bo
     poste: p.poste || '', entreprise: p.entreprise || '', dateDerniereModification: p.dateDerniereModification || '', divorced: Boolean(p.divorced), quizz: Boolean(p.quizz),
   })) };
 }
+export async function archiveFamilyPerson(id: string): Promise<void> {
+  const token = readSession()?.token;
+  if (!token) throw new Error('Session familiale invalide ou expirée.');
+  await request({ action: 'archivePerson', token, id, auteur: 'Site familial' });
+}
 export function getFamilyToken(): string | null { return readSession()?.token ?? null; }
 export function clearFamilySession(): void { sessionStorage.removeItem(TOKEN_KEY); photoAccessToken = null; void clearFamilyPhotoCache(); }
 
