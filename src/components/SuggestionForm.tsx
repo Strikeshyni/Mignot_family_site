@@ -192,7 +192,7 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
   const requestDeletion = async () => {
     const selected = personMap.get(personId);
     if (!selected) return;
-    if (!window.confirm('êtes vous sur que cette personne n\\'existe pas et que vous souhaitez la supprimer définitivement')) return;
+    if (!window.confirm("êtes vous sur que cette personne n'existe pas et que vous souhaitez la supprimer définitivement")) return;
     setDeletionSending(true);
     try {
       const name = [selected.prenom, selected.nomNaissance].filter(Boolean).join(' ');
