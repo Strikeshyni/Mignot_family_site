@@ -4,6 +4,7 @@ import type { Person } from '../types/types';
 import PersonPicker from './PersonPicker';
 import { getPhotoUrl, FALLBACK_SILHOUETTE } from '../utils/helper';
 import { describeSuggestion, mailtoLink, sendSuggestion, toCsvRecord } from '../utils/suggestions';
+import { sendPersonDeletionRequest } from '../utils/genealogyApi';
 import type { CsvRecord, Suggestion } from '../utils/suggestions';
 import '../styles/SuggestionForm.css';
 
@@ -126,6 +127,7 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
   const [status, setStatus] = useState<'edit' | 'sending' | 'sheet' | 'mail' | 'failed'>('edit');
   const [fallback, setFallback] = useState({ subject: '', body: '' });
   const [copied, setCopied] = useState(false);
+  const [deletionSending, setDeletionSending] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [addHouseMode, setAddHouseMode] = useState(false);
   const [photoPreview, setPhotoPreview] = useState('');
@@ -186,6 +188,23 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
     divorce: v.divorced ? 'TRUE' : '',
     quizz: !base || base.quizz ? 'TRUE' : '',
   });
+
+  const requestDeletion = async () => {
+    const selected = personMap.get(personId);
+    if (!selected) return;
+    if (!window.confirm('êtes vous sur que cette personne n\\'existe pas et que vous souhaitez la supprimer définitivement')) return;
+    setDeletionSending(true);
+    try {
+      const name = [selected.prenom, selected.nomNaissance].filter(Boolean).join(' ');
+      await sendPersonDeletionRequest(selected.id, name, auteur.trim() || 'Depuis le formulaire de modification');
+      window.alert('Votre demande de suppression a été envoyée par e-mail. La fiche reste inchangée dans Google Sheets en attendant une vérification manuelle.');
+      onClose();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Impossible d’envoyer la demande de suppression.');
+    } finally {
+      setDeletionSending(false);
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -414,6 +433,11 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
                 <label>Votre nom<input maxLength={80} value={auteur} onChange={(e) => setAuteur(e.target.value)} /></label>
 
                 {error && <p className="suggestion-error" role="alert">{error}</p>}
+                {mode === 'modification' && personId && (
+                  <button type="button" className="person-delete-btn form-delete-btn" onClick={requestDeletion} disabled={deletionSending || status === 'sending'}>
+                    {deletionSending ? 'Envoi de la demande…' : 'Supprimer définitivement cette personne'}
+                  </button>
+                )}
                 <button type="submit" className="suggestion-submit" disabled={status === 'sending'}>
                   {status === 'sending' ? 'Envoi…' : 'Envoyer'}
                 </button>
