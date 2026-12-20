@@ -8,7 +8,7 @@ import {
   FALLBACK_SILHOUETTE,
   setFamilyPhotos,
 } from '../utils/helper';
-import { hasFamilyPhoto, loadFamilyPhotos } from '../utils/genealogyApi';
+import { archiveFamilyPerson, hasFamilyPhoto, loadFamilyPhotos } from '../utils/genealogyApi';
 import '../styles/GenealogyPage.css';
 import SuggestionForm from '../components/SuggestionForm';
 
@@ -693,6 +693,19 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
   }, [zoomAt]);
 
   // --- SÉLECTION ---
+  const archiveSelectedPerson = async () => {
+    if (!selectedPerson) return;
+    const personName = getDisplayName(selectedPerson);
+    if (!window.confirm(`Archiver ${personName} ? Sa fiche sera conservée, mais n’apparaîtra plus dans l’arbre ni dans les prochains quiz.`)) return;
+    try {
+      await archiveFamilyPerson(selectedPerson.id);
+      closePanel();
+      await onDataUpdated();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Impossible d’archiver cette personne.');
+    }
+  };
+
   const select = (p: Person, recenter = true) => {
     if (selectedPerson && selectedPerson.id !== p.id) setHistory(h => [...h, selectedPerson]);
     setSelectedPerson(p);
@@ -1175,6 +1188,9 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
 
                 {isUnlocked && <button className="suggest-btn" onClick={() => setSuggestionFor(selectedPerson.id)}>
                   ✏️ Information incorrecte ou recommandation
+                </button>}
+                {isUnlocked && <button className="suggest-btn archive-btn" onClick={archiveSelectedPerson}>
+                  🗄️ Archiver cette personne
                 </button>}
               </div>
             </>
