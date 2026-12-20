@@ -5,7 +5,7 @@ const TOKEN_KEY = 'mignot_family_session_v1';
 const PHOTO_DB = 'mignot-family-private-photos-originals-v2';
 const PHOTO_STORE = 'photos';
 type ApiPerson = Partial<Person> & { id: string; prenom: string };
-type ApiResponse = { success?: boolean; token?: string; expiresAt?: number; persons?: ApiPerson[]; access?: string; message?: string; photos?: Record<string, string>; manifest?: Record<string, number>; photoToken?: string; photoTokenExpiresAt?: number };
+type ApiResponse = { success?: boolean; token?: string; expiresAt?: number; persons?: ApiPerson[]; access?: string; message?: string; photos?: Record<string, string>; manifest?: Record<string, number>; photoToken?: string; photoTokenExpiresAt?: number; emailSent?: boolean };
 
 function readSession(): { token: string; expiresAt: number } | null {
   try {
@@ -39,10 +39,11 @@ export async function loadGenealogy(): Promise<{ persons: Person[]; unlocked: bo
     poste: p.poste || '', entreprise: p.entreprise || '', dateDerniereModification: p.dateDerniereModification || '', divorced: Boolean(p.divorced), quizz: Boolean(p.quizz),
   })) };
 }
-export async function archiveFamilyPerson(id: string): Promise<void> {
+export async function sendPersonDeletionRequest(id: string, name: string, author: string): Promise<void> {
   const token = readSession()?.token;
   if (!token) throw new Error('Session familiale invalide ou expirée.');
-  await request({ action: 'archivePerson', token, id, auteur: 'Site familial' });
+  const result = await request({ action: 'deleteRequest', token, id, name, author });
+  if (!result.emailSent) throw new Error('La demande n’a pas pu être envoyée par e-mail. Réessayez plus tard.');
 }
 export function getFamilyToken(): string | null { return readSession()?.token ?? null; }
 export function clearFamilySession(): void { sessionStorage.removeItem(TOKEN_KEY); photoAccessToken = null; void clearFamilyPhotoCache(); }
