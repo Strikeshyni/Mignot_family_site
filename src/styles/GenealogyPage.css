@@ -388,3 +388,22 @@
   font-size: 0.9rem;
   line-height: 1.45;
 }
+
+
+.person-delete-btn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #a71919;
+  border-radius: 9px;
+  background: #c62828;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.person-delete-btn:hover:not(:disabled) { background: #a71919; }
+.person-delete-btn:disabled { opacity: 0.65; cursor: wait; }
+.form-delete-btn { margin-top: 4px; }
