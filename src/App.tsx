@@ -89,7 +89,7 @@ export default function App() {
         <section className="welcome-card">
           <div className="welcome-tree" aria-hidden="true">🌳</div>
           <h1>Généalogie de la famille<br />Mignot</h1>
-          <p className="welcome-subtitle">Louis Léon &amp; Marie-Josephe Mignot</p>
+          <p className="welcome-subtitle">Louis Léon &amp; Marie-Joseph Mignot</p>
           <form className="welcome-form" onSubmit={submitCode}>
             <label htmlFor="family-code">Code d’accès familial</label>
             <input
@@ -145,7 +145,7 @@ export default function App() {
       )}
       <nav className="top-nav">
         <div className="brand">
-          <span className="brand-full">🌳 Généalogie Famille Louis Léon &amp; Marie-Josephe Mignot</span>
+          <span className="brand-full">🌳 Généalogie Famille Louis Léon &amp; Marie-Joseph Mignot</span>
           <span className="brand-short">🌳 Famille Mignot</span>
         </div>
         {isUnlocked && (
