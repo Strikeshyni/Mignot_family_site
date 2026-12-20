@@ -124,7 +124,7 @@ function doPost(e) {
 
 function archivePerson(personId, author) {
   const id = String(personId || '').trim();
-  if (!/^ID-\\d+$/i.test(id)) throw new Error('Identifiant de personne invalide.');
+  if (!/^ID-\d+$/i.test(id)) throw new Error('Identifiant de personne invalide.');
   const book = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = book.getSheets().find(function (s) {
     const first = s.getRange(1, 1, 1, Math.max(1, s.getLastColumn())).getDisplayValues()[0];
