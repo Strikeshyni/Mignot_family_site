@@ -8,7 +8,7 @@ import {
   FALLBACK_SILHOUETTE,
   setFamilyPhotos,
 } from '../utils/helper';
-import { archiveFamilyPerson, hasFamilyPhoto, loadFamilyPhotos } from '../utils/genealogyApi';
+import { sendPersonDeletionRequest, hasFamilyPhoto, loadFamilyPhotos } from '../utils/genealogyApi';
 import '../styles/GenealogyPage.css';
 import SuggestionForm from '../components/SuggestionForm';
 
@@ -693,16 +693,14 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
   }, [zoomAt]);
 
   // --- SÉLECTION ---
-  const archiveSelectedPerson = async () => {
+  const requestPersonDeletion = async () => {
     if (!selectedPerson) return;
-    const personName = getDisplayName(selectedPerson);
-    if (!window.confirm(`Archiver ${personName} ? Sa fiche sera conservée, mais n’apparaîtra plus dans l’arbre ni dans les prochains quiz.`)) return;
+    if (!window.confirm('êtes vous sur que cette personne n\'existe pas et que vous souhaitez la supprimer définitivement')) return;
     try {
-      await archiveFamilyPerson(selectedPerson.id);
-      closePanel();
-      await onDataUpdated();
+      await sendPersonDeletionRequest(selectedPerson.id, getDisplayName(selectedPerson), 'Depuis la fiche de l’arbre');
+      window.alert('Votre demande de suppression a été envoyée par e-mail. La fiche reste inchangée dans Google Sheets en attendant une vérification manuelle.');
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Impossible d’archiver cette personne.');
+      window.alert(error instanceof Error ? error.message : 'Impossible d’envoyer la demande de suppression.');
     }
   };
 
@@ -1189,8 +1187,8 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
                 {isUnlocked && <button className="suggest-btn" onClick={() => setSuggestionFor(selectedPerson.id)}>
                   ✏️ Information incorrecte ou recommandation
                 </button>}
-                {isUnlocked && <button className="suggest-btn archive-btn" onClick={archiveSelectedPerson}>
-                  🗄️ Archiver cette personne
+                {isUnlocked && <button className="person-delete-btn" onClick={requestPersonDeletion}>
+                  Supprimer définitivement
                 </button>}
               </div>
             </>
