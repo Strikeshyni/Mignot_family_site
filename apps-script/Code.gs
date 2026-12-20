@@ -94,7 +94,7 @@ function doPost(e) {
       const author = String(data.author || 'Non renseigné').trim().slice(0, 120);
       if (!/^ID-\d+$/i.test(id) || !name) throw new Error('Demande de suppression invalide.');
       MailApp.sendEmail(EMAIL, 'Demande de suppression définitive — ' + name,
-        'Une demande de suppression manuelle a été envoyée depuis le site familial.\\n\\nPersonne : ' + name + '\\nIdentifiant : ' + id + '\\nDemandeur : ' + author + '\\n\\nAucune donnée Google Sheets n’a été supprimée. Vérifier la demande avant toute suppression manuelle.');
+        'Une demande de suppression manuelle a été envoyée depuis le site familial.\n\nPersonne : ' + name + '\nIdentifiant : ' + id + '\nDemandeur : ' + author + '\n\nAucune donnée Google Sheets n’a été supprimée. Vérifier la demande avant toute suppression manuelle.');
       return reply({ success: true, emailSent: true });
     }
     if (data.type !== 'ajout' && data.type !== 'modification') throw new Error('Type inconnu');
