@@ -18,10 +18,8 @@ export default function HelpPage({ onOpenGenealogy, onOpenGames }: Props) {
     if (target) document.getElementById(target)?.scrollIntoView();
   }, []);
   const choose = (value: string) => {
-    if (value === 'ajouter') onOpenGenealogy('ajout');
-    if (value === 'modifier') onOpenGenealogy('modification');
-    if (value === 'quizz') onOpenGames();
-    if (value === 'admin') document.getElementById('contacter-administrateur')?.scrollIntoView({ behavior: 'smooth' });
+    const targets: Record<string, string> = { ajouter: 'aide-ajouter-personne', modifier: 'aide-modifier-personne', quizz: 'jouer-au-quizz', admin: 'contacter-administrateur' };
+    document.getElementById(targets[value])?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return <main className="help-page">
@@ -34,10 +32,10 @@ export default function HelpPage({ onOpenGenealogy, onOpenGames }: Props) {
     <section className="help-choice" aria-labelledby="help-choice-title">
       <h2 id="help-choice-title">J'ai besoin d'aide pour</h2>
       <div className="help-choice-grid">
-        <button onClick={() => choose('ajouter')}><span>＋</span>Ajouter une personne</button>
-        <button onClick={() => choose('modifier')}><span>✎</span>Modifier des informations</button>
-        <button onClick={() => choose('quizz')}><span>🎮</span>Jouer au quizz</button>
-        <button onClick={() => choose('admin')}><span>✉</span>Contacter un administrateur</button>
+        <button onClick={() => choose('ajouter')}><span>＋</span>Ajouter une nouvelle personne à l’arbre</button>
+        <button onClick={() => choose('modifier')}><span>✎</span>Modifier la fiche d’une personne existante</button>
+        <button onClick={() => choose('quizz')}><span>🎮</span>Créer ou rejoindre une partie de quizz</button>
+        <button onClick={() => choose('admin')}><span>✉</span>Signaler un problème ou contacter Abel</button>
       </div>
     </section>
 
@@ -46,14 +44,14 @@ export default function HelpPage({ onOpenGenealogy, onOpenGames }: Props) {
       <GuideFigure name="modification_button" alt="Emplacement du bouton de modification sur l’arbre généalogique" caption="Depuis l’arbre, ouvrez le bouton « Information incorrecte ou recommandation »." />
       <GuideFigure name="choose_modif_or_add" alt="Choix entre nouvelle personne et recherche d’une personne existante" caption="Choisissez « Nouvelle personne » pour un ajout (cadre vert), ou recherchez la personne à modifier (cadre bleu)." />
       <div className="help-two-columns">
-        <article className="help-column">
-          <div className="help-column-title"><span>✎</span><h3>Modifier une personne</h3></div>
+        <article className="help-column" id="aide-modifier-personne">
+          <div className="help-column-title"><span>✎</span><h3>Modifier la fiche d’une personne existante</h3></div>
           <p>Sélectionnez la personne dans la recherche. Vous pouvez modifier toutes les informations de sa fiche, y compris ses champs et sa photo.</p>
           <GuideFigure name="fill_form" alt="Formulaire de modification d’une personne" caption="Modifiez les champs souhaités et, si besoin, remplacez la photo." />
           <GuideFigure name="send_button" alt="Bouton Envoyer du formulaire de modification" caption="Cliquez sur « Envoyer » pour transmettre les modifications." />
         </article>
-        <article className="help-column">
-          <div className="help-column-title"><span>＋</span><h3>Ajouter une personne</h3></div>
+        <article className="help-column" id="aide-ajouter-personne">
+          <div className="help-column-title"><span>＋</span><h3>Ajouter une nouvelle personne à l’arbre</h3></div>
           <p>Remplissez au minimum les champs suivants :</p>
           <ul><li>Prénom</li><li>Nom</li><li>Date de naissance</li><li>Photo</li></ul>
           <p>Pour bien relier la personne à l’arbre, renseignez aussi son père, sa mère et son/sa conjoint(e), si elle en a un(e).</p>
@@ -80,10 +78,10 @@ export default function HelpPage({ onOpenGenealogy, onOpenGames }: Props) {
         <li><strong>Le chef de room</strong> (la personne qui l’a créée) démarre la partie et fait défiler les questions.</li>
       </ol>
       <div className="help-quiz-images">
-        <GuideFigure name="quizz_main_page" alt="Page principale des mini-jeux" caption="1. Accéder aux mini-jeux et choisir une room." />
-        <GuideFigure name="quizz_pseudo" alt="Écran de saisie du pseudonyme" caption="2. Choisir le pseudonyme affiché aux autres joueurs." />
-        <GuideFigure name="quizz_room" alt="Écran de création ou de choix d’une room" caption="3. Créer une room ou en sélectionner une." />
-        <GuideFigure name="quizz_join_room" alt="Écran pour rejoindre une room" caption="4. Entrer le code ou rejoindre une room ouverte." />
+        <GuideFigure name="quizz_pseudo" alt="Écran de saisie du pseudonyme" caption="1. Choisir le pseudonyme affiché aux autres joueurs." />
+        <GuideFigure name="quizz_main_page" alt="Page d’accueil des mini-jeux avec les choix créer ou rejoindre une room" caption="2. Page d’accueil : créer une room ou rejoindre une partie existante." />
+        <GuideFigure name="quizz_room" alt="Écran de room après sa création ou son ouverture" caption="3. Page de la room : retrouver les joueurs et les commandes de partie." />
+        <GuideFigure name="quizz_join_room" alt="Écran pour rejoindre une room" caption="4. Rejoindre une room : saisir son code ou sélectionner une room disponible." />
       </div>
       <p className="help-enjoy">Et voilà, bon jeu ! Enjoy ^^</p>
       <aside className="help-disclaimer"><strong>À propos des questions</strong><p>Les quizz sont générés aléatoirement selon les informations présentes dans l’arbre généalogique. Les noms de jeunes filles sont volontairement utilisés pour ajouter de la difficulté. Si vous remarquez des erreurs, merci de mettre à jour l’information dans l’arbre généalogique. Si l’erreur est un bug, vous pouvez en informer l’administrateur.</p></aside>
