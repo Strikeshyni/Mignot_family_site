@@ -1092,10 +1092,10 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
         {isUnlocked && <button
           className="suggest-btn"
           onClick={() => setSuggestionFor(selectedPerson?.id ?? '')}
-          aria-label="Information incorrecte ou recommandation"
-          title="Information incorrecte ou recommandation"
+          aria-label="Ajouter ou modifier des informations"
+          title="Ajouter ou modifier des informations"
         >
-          ✏️<span className="suggest-text"> Information incorrecte ou recommandation</span>
+          ✏️<span className="suggest-text"> Ajouter ou modifier des informations</span>
         </button>}
       </div>
 
@@ -1195,7 +1195,7 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
                 </div>}
 
                 {isUnlocked && <button className="suggest-btn" onClick={() => setSuggestionFor(selectedPerson.id)}>
-                  ✏️ Information incorrecte ou recommandation
+                  ✏️ Modifier des informations
                 </button>}
                 {isUnlocked && <button className="person-delete-btn" onClick={requestPersonDeletion}>
                   Supprimer
