@@ -139,6 +139,8 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
   const [addHouseMode, setAddHouseMode] = useState(false);
   const [photoPreview, setPhotoPreview] = useState('');
   const [photoCrop, setPhotoCrop] = useState<PhotoCrop>({ x: 50, y: 50, zoom: 1 });
+  const [showCropPopup, setShowCropPopup] = useState(false);
+  const cropDragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -415,33 +417,62 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
                         {photoFile ? 'Changer la sélection' : 'Modifier la photo'}
                       </button>
                       {photoFile && <small>{photoFile.name}</small>}
+                      {photoFile && (
+                        <button type="button" className="photo-edit-button" onClick={() => setShowCropPopup(true)}>
+                          Recadrer la photo
+                        </button>
+                      )}
                     </div>
                   </div>
-                  {photoFile && (
-                    <div className="photo-crop-controls">
-                      <strong>Recadrer la photo</strong>
-                      <p>Centrez le visage dans le cercle. Le résultat sera affiché en carré dans l’arbre.</p>
-                      <label>
-                        Zoom
-                        <input type="range" min="1" max="3" step="0.05" value={photoCrop.zoom}
-                          onChange={(e) => setPhotoCrop(c => ({ ...c, zoom: Number(e.target.value) }))} />
-                      </label>
-                      <label>
-                        Position horizontale
-                        <input type="range" min="0" max="100" value={photoCrop.x}
-                          onChange={(e) => setPhotoCrop(c => ({ ...c, x: Number(e.target.value) }))} />
-                      </label>
-                      <label>
-                        Position verticale
-                        <input type="range" min="0" max="100" value={photoCrop.y}
-                          onChange={(e) => setPhotoCrop(c => ({ ...c, y: Number(e.target.value) }))} />
-                      </label>
-                      <button type="button" className="photo-crop-reset" onClick={() => setPhotoCrop({ x: 50, y: 50, zoom: 1 })}>
-                        Réinitialiser le cadrage
-                      </button>
+                  <small>JPG, PNG ou WebP. La photo sera privée et réservée aux membres ayant le code familial. Une nouvelle photo remplace l’ancienne.</small>
+                  {showCropPopup && photoFile && photoPreview && (
+                    <div className="photo-crop-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowCropPopup(false); }}>
+                      <section className="photo-crop-popup" role="dialog" aria-modal="true" aria-labelledby="photo-crop-title">
+                        <h3 id="photo-crop-title">Recadrer la photo</h3>
+                        <p>Déplacez l’image pour placer le visage au centre du cercle, puis ajustez le zoom.</p>
+                        <div
+                          className="photo-crop-viewport"
+                          onPointerDown={(e) => {
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            cropDragRef.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY };
+                          }}
+                          onPointerMove={(e) => {
+                            const drag = cropDragRef.current;
+                            if (!drag || drag.pointerId !== e.pointerId) return;
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const dx = e.clientX - drag.x;
+                            const dy = e.clientY - drag.y;
+                            cropDragRef.current = { ...drag, x: e.clientX, y: e.clientY };
+                            setPhotoCrop(current => ({
+                              ...current,
+                              x: Math.max(0, Math.min(100, current.x - dx / rect.width * 100)),
+                              y: Math.max(0, Math.min(100, current.y - dy / rect.height * 100)),
+                            }));
+                          }}
+                          onPointerUp={() => { cropDragRef.current = null; }}
+                          onPointerCancel={() => { cropDragRef.current = null; }}
+                          onLostPointerCapture={() => { cropDragRef.current = null; }}
+                        >
+                          <img
+                            src={photoPreview}
+                            alt="Aperçu du recadrage"
+                            draggable={false}
+                            style={{ objectPosition: photoCrop.x + '% ' + photoCrop.y + '%', transform: 'scale(' + photoCrop.zoom + ')' }}
+                          />
+                          <span className="photo-crop-circle" aria-hidden="true" />
+                        </div>
+                        <div className="photo-crop-zoom">
+                          <button type="button" aria-label="Dézoomer" disabled={photoCrop.zoom <= 1} onClick={() => setPhotoCrop(current => ({ ...current, zoom: Math.max(1, Math.round((current.zoom - 0.1) * 10) / 10) }))}>−</button>
+                          <span>{Math.round(photoCrop.zoom * 100)} %</span>
+                          <button type="button" aria-label="Zoomer" disabled={photoCrop.zoom >= 3} onClick={() => setPhotoCrop(current => ({ ...current, zoom: Math.min(3, Math.round((current.zoom + 0.1) * 10) / 10) }))}>+</button>
+                        </div>
+                        <div className="photo-crop-popup-actions">
+                          <button type="button" className="photo-crop-cancel" onClick={() => { setPhotoCrop({ x: 50, y: 50, zoom: 1 }); setShowCropPopup(false); }}>Réinitialiser</button>
+                          <button type="button" className="photo-crop-confirm" onClick={() => setShowCropPopup(false)}>Valider le cadrage</button>
+                        </div>
+                      </section>
                     </div>
                   )}
-                  <small>JPG, PNG ou WebP. La photo sera privée et réservée aux membres ayant le code familial. Une nouvelle photo remplace l’ancienne.</small>
                 </div>
 
                 <h3>Liens familiaux</h3>
