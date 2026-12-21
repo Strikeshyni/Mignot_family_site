@@ -280,7 +280,7 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
     <div className="suggestion-overlay">
       <div className="suggestion-modal" role="dialog" aria-modal="true" aria-labelledby="suggestion-title">
         <header>
-          <h2 id="suggestion-title">Information incorrecte ou recommandation</h2>
+          <h2 id="suggestion-title">Formulaire de modification ou d'ajout d'informations</h2>
           <button type="button" className="suggestion-close" onClick={onClose} aria-label="Fermer">✕</button>
         </header>
 
