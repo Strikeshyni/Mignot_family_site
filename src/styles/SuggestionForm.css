@@ -285,3 +285,36 @@
 .person-delete-btn:hover:not(:disabled) { background: #a71919; }
 .person-delete-btn:disabled { opacity: 0.65; cursor: wait; }
 .form-delete-btn { margin-top: 4px; }
+
+
+/* Recadrage de la photo avant son envoi */
+.photo-crop-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #dcd3c5;
+  border-radius: 10px;
+  background: #fffaf3;
+}
+.photo-crop-controls strong { color: #7a2035; }
+.photo-crop-controls p { margin: 0; color: #8c7a6b; font-size: 0.8rem; font-weight: 400; }
+.photo-crop-controls label { gap: 2px; }
+.photo-crop-controls input[type="range"] {
+  min-height: 28px;
+  padding: 0;
+  accent-color: #7a2035;
+  cursor: pointer;
+}
+.photo-crop-reset {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #d4c8b8;
+  border-radius: 7px;
+  background: #fff;
+  color: #7a2035;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
