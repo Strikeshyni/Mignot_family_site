@@ -338,13 +338,12 @@
 }
 .photo-crop-viewport:active { cursor: grabbing; }
 .photo-crop-viewport img {
+  position: absolute;
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  max-width: none;
+  object-fit: fill;
   pointer-events: none;
   user-select: none;
-  transform-origin: center;
 }
 .photo-crop-circle {
   position: absolute;
