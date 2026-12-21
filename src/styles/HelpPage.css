@@ -6,7 +6,7 @@
 .help-choice{background:#fff;border:1px solid #ebdcd0;border-radius:20px;padding:24px;margin-bottom:42px;box-shadow:0 8px 28px #3c28200d}
 .help-choice h2{text-align:center;color:#4b3931;font-size:21px;margin-bottom:18px}
 .help-choice-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.help-choice-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:110px;padding:14px 10px;border:1px solid #e8d9cc;border-radius:14px;background:#fffaf5;color:#6d2639;font:700 14px inherit;cursor:pointer;transition:.18s}
+.help-choice-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:110px;padding:14px 10px;border:1px solid #e8d9cc;border-radius:14px;background:#fffaf5;color:#6d2639;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:.18s}
 .help-choice-grid button:hover,.help-action:hover{background:#f5e6e5;border-color:#7a2035;transform:translateY(-2px)}
 .help-choice-grid button span{font-size:25px}
 .help-section{padding:10px 0 42px;scroll-margin-top:18px}
