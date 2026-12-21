@@ -139,6 +139,7 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
   const [addHouseMode, setAddHouseMode] = useState(false);
   const [photoPreview, setPhotoPreview] = useState('');
   const [photoCrop, setPhotoCrop] = useState<PhotoCrop>({ x: 50, y: 50, zoom: 1 });
+  const [photoDimensions, setPhotoDimensions] = useState({ width: 0, height: 0 });
   const [showCropPopup, setShowCropPopup] = useState(false);
   const cropDragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -478,7 +479,20 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
                             src={photoPreview}
                             alt="Aperçu du recadrage"
                             draggable={false}
-                            style={{ objectPosition: photoCrop.x + '% ' + photoCrop.y + '%', transform: 'scale(' + photoCrop.zoom + ')' }}
+                            onLoad={(e) => setPhotoDimensions({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+                            style={(() => {
+                              const ratio = photoDimensions.width && photoDimensions.height
+                                ? photoDimensions.width / photoDimensions.height
+                                : 1;
+                              const width = Math.max(100, ratio * 100) * photoCrop.zoom;
+                              const height = Math.max(100, 100 / ratio) * photoCrop.zoom;
+                              return {
+                                width: width + '%',
+                                height: height + '%',
+                                left: -((width - 100) * photoCrop.x / 100) + '%',
+                                top: -((height - 100) * photoCrop.y / 100) + '%',
+                              };
+                            })()}
                           />
                           <span className="photo-crop-circle" aria-hidden="true" />
                         </div>
