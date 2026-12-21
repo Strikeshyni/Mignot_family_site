@@ -390,13 +390,15 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
                 <div className="photo-editor">
                   <span className="photo-editor-label">Photo (facultatif)</span>
                   <div className="photo-editor-row">
-                    <img
-                      className="photo-editor-preview"
-                      src={photoPreview || (person ? getPhotoUrl(person.id) : FALLBACK_SILHOUETTE)}
-                      style={photoFile ? { objectPosition: photoCrop.x + '% ' + photoCrop.y + '%', transform: 'scale(' + photoCrop.zoom + ')' } : undefined}
-                      alt={person ? `Photo actuelle de ${person.prenom}` : 'Silhouette par défaut'}
-                      onError={(e) => { e.currentTarget.src = FALLBACK_SILHOUETTE; }}
-                    />
+                    <div className="photo-editor-preview-wrap">
+                      <img
+                        className="photo-editor-preview"
+                        src={photoPreview || (person ? getPhotoUrl(person.id) : FALLBACK_SILHOUETTE)}
+                        style={photoFile ? { objectPosition: photoCrop.x + '% ' + photoCrop.y + '%', transform: 'scale(' + photoCrop.zoom + ')' } : undefined}
+                        alt={person ? `Photo actuelle de ${person.prenom}` : 'Silhouette par défaut'}
+                        onError={(e) => { e.currentTarget.src = FALLBACK_SILHOUETTE; }}
+                      />
+                    </div>
                     <div className="photo-editor-actions">
                       <input
                         ref={photoInputRef}
