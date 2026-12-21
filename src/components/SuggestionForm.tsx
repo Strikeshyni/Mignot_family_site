@@ -393,6 +393,7 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
                     <img
                       className="photo-editor-preview"
                       src={photoPreview || (person ? getPhotoUrl(person.id) : FALLBACK_SILHOUETTE)}
+                      style={photoFile ? { objectPosition: photoCrop.x + '% ' + photoCrop.y + '%', transform: 'scale(' + photoCrop.zoom + ')' } : undefined}
                       alt={person ? `Photo actuelle de ${person.prenom}` : 'Silhouette par défaut'}
                       onError={(e) => { e.currentTarget.src = FALLBACK_SILHOUETTE; }}
                     />
