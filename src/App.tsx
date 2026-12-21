@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import './App.css';
 import GenealogyPage from './pages/GenealogyPage';
 import GamesPage from './pages/GamesPage';
+import HelpPage from './pages/HelpPage';
 import { clearFamilySession, clearFamilyPhotoCache, prepareFamilyPhotoManifest, loadGenealogy, unlockFamily } from './utils/genealogyApi';
 import { clearFamilyPhotos } from './utils/helper';
 import type { Person } from './types/types';
 
-type Page = 'genealogie' | 'jeux';
+type Page = 'genealogie' | 'jeux' | 'aide';
 
 export default function App() {
   const [persons, setPersons] = useState<Person[]>([]);
@@ -154,6 +155,9 @@ export default function App() {
             <button className={`nav-tab ${page === 'jeux' ? 'active' : ''}`} onClick={() => setPage('jeux')}>🎮 Mini-jeux</button>
           </div>
         )}
+        <div className="nav-tabs">
+          <button className={`nav-tab ${page === 'aide' ? 'active' : ''}`} onClick={() => setPage('aide')}>❔ Aide</button>
+        </div>
       </nav>
       <div className="page-body">
         <div className="page" hidden={page !== 'genealogie'}>
@@ -161,6 +165,12 @@ export default function App() {
         </div>
         {isUnlocked && page === 'jeux' && (
           <div className="page"><GamesPage persons={persons} /></div>
+        )}
+        {page === 'aide' && (
+          <div className="page"><HelpPage onOpenGenealogy={(mode) => {
+            setPage('genealogie');
+            window.setTimeout(() => window.dispatchEvent(new CustomEvent('open-person-form', { detail: { mode } })), 80);
+          }} onOpenGames={() => isUnlocked && setPage('jeux')} /></div>
         )}
       </div>
     </div>

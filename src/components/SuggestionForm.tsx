@@ -11,6 +11,7 @@ import '../styles/SuggestionForm.css';
 interface Props {
   persons: Person[];
   initialId?: string; // personne présélectionnée (ouverture depuis sa fiche)
+  initialMode?: 'modification' | 'ajout';
   onClose: () => void;
   onDataUpdated: () => Promise<void>;
 }
@@ -92,7 +93,7 @@ function DateFields({ legend, value, onChange }: { legend: string; value: DatePa
   );
 }
 
-export default function SuggestionForm({ persons, initialId, onClose, onDataUpdated }: Props) {
+export default function SuggestionForm({ persons, initialId, initialMode = 'modification', onClose, onDataUpdated }: Props) {
   const personMap = useMemo(() => new Map(persons.map(p => [p.id, p])), [persons]);
   const houses = useMemo(
     () => Array.from(new Set(persons.map(p => p.maison).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr')),
@@ -118,7 +119,7 @@ export default function SuggestionForm({ persons, initialId, onClose, onDataUpda
   });
 
   const initial = initialId ? personMap.get(initialId) : undefined;
-  const [mode, setMode] = useState<'modification' | 'ajout'>('modification');
+  const [mode, setMode] = useState<'modification' | 'ajout'>(initialMode);
   const [personId, setPersonId] = useState(initial?.id ?? '');
   const [form, setForm] = useState(() => valuesOf(initial));
   const [message, setMessage] = useState('');

@@ -81,6 +81,16 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
   const changeViewMode = (mode: 'circular' | 'tree') => { setViewMode(mode); try { localStorage.setItem('genealogy-view-mode', mode); } catch { /* stockage indisponible */ } setSelectedPerson(null); setHistory([]); setExpanded(false); };
   // null : formulaire fermé ; '' : ouvert sans personne ; sinon l'ID présélectionné
   const [suggestionFor, setSuggestionFor] = useState<string | null>(null);
+  const [suggestionMode, setSuggestionMode] = useState<'modification' | 'ajout'>('modification');
+  useEffect(() => {
+    const openForm = (event: Event) => {
+      const mode = (event as CustomEvent<{ mode?: 'modification' | 'ajout' }>).detail?.mode;
+      setSuggestionMode(mode === 'ajout' ? 'ajout' : 'modification');
+      setSuggestionFor('');
+    };
+    window.addEventListener('open-person-form', openForm);
+    return () => window.removeEventListener('open-person-form', openForm);
+  }, []);
   const [photoVersion, setPhotoVersion] = useState(0);
   const requestedPhotoIds = useRef(new Set<string>());
   const requestedEntouragePhotoIds = useRef(new Set<string>());
@@ -1197,7 +1207,7 @@ export default function GenealogyPage({ persons, isUnlocked, onDataUpdated }: Pr
       </div>
 
       {isUnlocked && suggestionFor !== null && (
-        <SuggestionForm persons={persons} initialId={suggestionFor} onClose={() => setSuggestionFor(null)} onDataUpdated={onDataUpdated} />
+        <SuggestionForm persons={persons} initialId={suggestionFor} initialMode={suggestionMode} onClose={() => setSuggestionFor(null)} onDataUpdated={onDataUpdated} />
       )}
     </div>
   );
