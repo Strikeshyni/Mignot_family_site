@@ -149,13 +149,11 @@ export default function App() {
           <span className="brand-full">🌳 Généalogie Famille Louis Léon &amp; Marie-Joseph Mignot</span>
           <span className="brand-short">🌳 Famille Mignot</span>
         </div>
-        {isUnlocked && (
-          <div className="nav-tabs">
+        <div className="nav-tabs">
+          {isUnlocked && <>
             <button className={`nav-tab ${page === 'genealogie' ? 'active' : ''}`} onClick={() => setPage('genealogie')}>Généalogie</button>
             <button className={`nav-tab ${page === 'jeux' ? 'active' : ''}`} onClick={() => setPage('jeux')}>🎮 Mini-jeux</button>
-          </div>
-        )}
-        <div className="nav-tabs">
+          </>}
           <button className={`nav-tab ${page === 'aide' ? 'active' : ''}`} onClick={() => setPage('aide')}>❔ Aide</button>
         </div>
       </nav>
