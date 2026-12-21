@@ -14,7 +14,10 @@
 .help-section h2{color:#7a2035;font:600 clamp(23px,3vw,30px) Georgia,serif;margin-bottom:4px}
 .help-figure{margin:18px 0;background:#fff;border:1px solid #ebdcd0;border-radius:14px;padding:10px;box-shadow:0 5px 18px #3c28200a}
 .help-figure img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;border-radius:8px}
-.help-figure figcaption{padding:9px 5px 2px;color:#806e62;font-size:13px;line-height:1.5}
+.help-figure figcaption{padding:4px 7px 12px;color:#503a32;font-size:16px;font-weight:700;line-height:1.55}
+.help-figure{display:flex;flex-direction:column}
+.help-figure figcaption{order:-1}
+.help-column[id],.help-section[id]{scroll-margin-top:24px}
 .help-two-columns{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:22px;align-items:start}
 .help-column{min-width:0;background:#fff;border:1px solid #ebdcd0;border-radius:18px;padding:20px}
 .help-column-title{display:flex;align-items:center;gap:10px;margin-bottom:12px}.help-column-title span{font-size:24px;color:#7a2035}.help-column h3,.help-validation h3{font-size:19px;color:#543d34}
@@ -30,3 +33,6 @@
 .help-contact{padding:26px;background:#fff;border:1px solid #ebdcd0;border-radius:18px}.help-contact-link{display:inline-flex;margin-top:18px;padding:13px 20px;border-radius:12px;background:#7a2035;color:white;text-decoration:none;font-weight:750}.help-footer{text-align:center;color:#9a887b;font-size:13px;padding:22px}
 @media(max-width:850px){.help-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.help-two-columns{grid-template-columns:1fr}.help-quiz-images{grid-template-columns:1fr}}
 @media(max-width:480px){.help-page{padding:20px 12px 32px}.help-choice{padding:16px}.help-choice-grid button{min-height:94px;font-size:13px}.help-column{padding:14px}.help-section-heading{align-items:flex-start}}
+
+.help-choice-grid button{font-size:15px;line-height:1.4}
+@media(max-width:480px){.help-figure figcaption{font-size:15px}}
