@@ -20,7 +20,9 @@ type DateParts = { jour: string; mois: string; annee: string };
 
 const EMPTY_DATE: DateParts = { jour: '', mois: '', annee: '' };
 
-async function resizePhoto(file: File): Promise<string> {
+type PhotoCrop = { x: number; y: number; zoom: number };
+
+async function resizePhoto(file: File, crop: PhotoCrop): Promise<string> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     throw new Error('Choisissez une image JPG, PNG ou WebP.');
   }
@@ -32,14 +34,18 @@ async function resizePhoto(file: File): Promise<string> {
     image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Impossible de lire cette image.')); };
     image.src = url;
   });
-  const scale = Math.min(1, 1600 / Math.max(source.naturalWidth, source.naturalHeight));
+  const side = Math.min(source.naturalWidth, source.naturalHeight) / crop.zoom;
+  const maxLeft = source.naturalWidth - side;
+  const maxTop = source.naturalHeight - side;
+  const left = maxLeft * crop.x / 100;
+  const top = maxTop * crop.y / 100;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
-  canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+  canvas.width = 1000;
+  canvas.height = 1000;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Impossible de préparer la photo.');
-  context.drawImage(source, 0, 0, canvas.width, canvas.height);
-  const output = canvas.toDataURL('image/jpeg', 0.78);
+  context.drawImage(source, left, top, side, side, 0, 0, canvas.width, canvas.height);
+  const output = canvas.toDataURL('image/jpeg', 0.82);
   if (output.length > 6.5 * 1024 * 1024) throw new Error('La photo compressée reste trop volumineuse.');
   return output;
 }
@@ -132,6 +138,7 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [addHouseMode, setAddHouseMode] = useState(false);
   const [photoPreview, setPhotoPreview] = useState('');
+  const [photoCrop, setPhotoCrop] = useState<PhotoCrop>({ x: 50, y: 50, zoom: 1 });
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -156,6 +163,7 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
     setForm(valuesOf(personMap.get(id)));
     setAddHouseMode(false);
     setPhotoFile(null);
+    setPhotoCrop({ x: 50, y: 50, zoom: 1 });
     setError('');
   };
 
@@ -235,7 +243,7 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
     let photoData: string | undefined;
     if (photoFile) {
       try {
-        photoData = await resizePhoto(photoFile);
+        photoData = await resizePhoto(photoFile, photoCrop);
       }
       catch (err) { setError(err instanceof Error ? err.message : 'Photo illisible.'); return; }
     }
@@ -394,7 +402,11 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
                         className="photo-editor-input"
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
-                        onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
+                        onChange={(e) => {
+                          setPhotoFile(e.target.files?.[0] ?? null);
+                          setPhotoCrop({ x: 50, y: 50, zoom: 1 });
+                          setError('');
+                        }}
                       />
                       <button type="button" className="photo-edit-button" onClick={() => photoInputRef.current?.click()}>
                         {photoFile ? 'Changer la sélection' : 'Modifier la photo'}
@@ -402,6 +414,30 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
                       {photoFile && <small>{photoFile.name}</small>}
                     </div>
                   </div>
+                  {photoFile && (
+                    <div className="photo-crop-controls">
+                      <strong>Recadrer la photo</strong>
+                      <p>Centrez le visage dans le cercle. Le résultat sera affiché en carré dans l’arbre.</p>
+                      <label>
+                        Zoom
+                        <input type="range" min="1" max="3" step="0.05" value={photoCrop.zoom}
+                          onChange={(e) => setPhotoCrop(c => ({ ...c, zoom: Number(e.target.value) }))} />
+                      </label>
+                      <label>
+                        Position horizontale
+                        <input type="range" min="0" max="100" value={photoCrop.x}
+                          onChange={(e) => setPhotoCrop(c => ({ ...c, x: Number(e.target.value) }))} />
+                      </label>
+                      <label>
+                        Position verticale
+                        <input type="range" min="0" max="100" value={photoCrop.y}
+                          onChange={(e) => setPhotoCrop(c => ({ ...c, y: Number(e.target.value) }))} />
+                      </label>
+                      <button type="button" className="photo-crop-reset" onClick={() => setPhotoCrop({ x: 50, y: 50, zoom: 1 })}>
+                        Réinitialiser le cadrage
+                      </button>
+                    </div>
+                  )}
                   <small>JPG, PNG ou WebP. La photo sera privée et réservée aux membres ayant le code familial. Une nouvelle photo remplace l’ancienne.</small>
                 </div>
 
