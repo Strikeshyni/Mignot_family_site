@@ -40,13 +40,13 @@ export default function HelpPage({ onOpenGenealogy, onOpenGames }: Props) {
     </section>
 
     <section className="help-section" id="ajouter-modifier">
-      <div className="help-section-heading"><span>01</span><div><h2>Ajouter ou modifier une personne</h2><p>Les deux opérations se font depuis le formulaire de contribution.</p></div></div>
-      <GuideFigure name="modification_button" alt="Emplacement du bouton de modification sur l’arbre généalogique" caption="Depuis l’arbre, ouvrez le bouton « Information incorrecte ou recommandation »." />
-      <GuideFigure name="choose_modif_or_add" alt="Choix entre nouvelle personne et recherche d’une personne existante" caption="Choisissez « Nouvelle personne » pour un ajout (cadre vert), ou recherchez la personne à modifier (cadre bleu)." />
+      <div className="help-section-heading"><span>01</span><div><h2>Ajouter ou modifier une personne</h2><p>Les deux opérations se font depuis le formulaire de modification ou d'ajout d'informations.</p></div></div>
+      <GuideFigure name="modification_button" alt="Emplacement du bouton de modification sur l’arbre généalogique" caption="Depuis l’arbre, cliquez sur « Ajouter ou modifier des informations »." />
+      <GuideFigure name="choose_modif_or_add" alt="Choix entre nouvelle personne et recherche d’une personne existante" caption="Choisissez « Nouvelle personne » pour un ajout (cadre vert), ou sélectionnez une personne existante pour modifier ses informations (cadre bleu)." />
       <div className="help-two-columns">
         <article className="help-column" id="aide-modifier-personne">
           <div className="help-column-title"><span>✎</span><h3>Modifier la fiche d’une personne existante</h3></div>
-          <p>Sélectionnez la personne dans la recherche. Vous pouvez modifier toutes les informations de sa fiche, y compris ses champs et sa photo.</p>
+          <p>Dans la fiche de la personne, cliquez sur « Modifier des informations ». Sélectionnez ensuite la personne concernée dans le formulaire et modifiez les champs ou la photo souhaités.</p>
           <GuideFigure name="fill_form" alt="Formulaire de modification d’une personne" caption="Modifiez les champs souhaités et, si besoin, remplacez la photo." />
           <GuideFigure name="send_button" alt="Bouton Envoyer du formulaire de modification" caption="Cliquez sur « Envoyer » pour transmettre les modifications." />
         </article>
@@ -55,7 +55,7 @@ export default function HelpPage({ onOpenGenealogy, onOpenGames }: Props) {
           <p>Remplissez au minimum les champs suivants :</p>
           <ul><li>Prénom</li><li>Nom</li><li>Date de naissance</li><li>Photo</li></ul>
           <p>Pour bien relier la personne à l’arbre, renseignez aussi son père, sa mère et son/sa conjoint(e), si elle en a un(e).</p>
-          <GuideFigure name="add_form" alt="Formulaire d’ajout d’une personne" caption="Complétez la fiche et ses liens familiaux." />
+          <GuideFigure name="add_form" alt="Formulaire d’ajout d’une personne" caption="Complétez les informations de la nouvelle personne et ses liens familiaux." />
           <GuideFigure name="send_button_2" alt="Bouton Envoyer du formulaire d’ajout" caption="Cliquez sur « Envoyer » pour valider l’ajout. Une erreur ? Pas de panique : la fiche pourra ensuite être modifiée." />
         </article>
       </div>
