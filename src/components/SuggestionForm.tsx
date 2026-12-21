@@ -440,14 +440,35 @@ export default function SuggestionForm({ persons, initialId, initialMode = 'modi
                             const drag = cropDragRef.current;
                             if (!drag || drag.pointerId !== e.pointerId) return;
                             const rect = e.currentTarget.getBoundingClientRect();
+                            const image = e.currentTarget.querySelector('img');
+                            if (!image || !image.naturalWidth || !image.naturalHeight) return;
                             const dx = e.clientX - drag.x;
                             const dy = e.clientY - drag.y;
                             cropDragRef.current = { ...drag, x: e.clientX, y: e.clientY };
-                            setPhotoCrop(current => ({
-                              ...current,
-                              x: Math.max(0, Math.min(100, current.x - dx / rect.width * 100)),
-                              y: Math.max(0, Math.min(100, current.y - dy / rect.height * 100)),
-                            }));
+
+                            // Convertit le déplacement du doigt en pourcentage de toute la
+                            // zone réellement déplaçable de l'image (et non du cercle).
+                            // Ainsi, à 100 %, on peut atteindre exactement chaque bord
+                            // de la photo originale, même sans zoom supplémentaire.
+                            const baseScale = Math.max(
+                              rect.width / image.naturalWidth,
+                              rect.height / image.naturalHeight,
+                            );
+                            setPhotoCrop(current => {
+                              const renderedWidth = image.naturalWidth * baseScale * current.zoom;
+                              const renderedHeight = image.naturalHeight * baseScale * current.zoom;
+                              const overflowX = Math.max(0, renderedWidth - rect.width);
+                              const overflowY = Math.max(0, renderedHeight - rect.height);
+                              return {
+                                ...current,
+                                x: overflowX > 0
+                                  ? Math.max(0, Math.min(100, current.x - dx / overflowX * 100))
+                                  : current.x,
+                                y: overflowY > 0
+                                  ? Math.max(0, Math.min(100, current.y - dy / overflowY * 100))
+                                  : current.y,
+                              };
+                            });
                           }}
                           onPointerUp={() => { cropDragRef.current = null; }}
                           onPointerCancel={() => { cropDragRef.current = null; }}
