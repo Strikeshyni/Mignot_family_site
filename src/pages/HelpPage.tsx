@@ -90,8 +90,8 @@ export default function HelpPage({ onOpenGenealogy, onOpenGames }: Props) {
 
     <section className="help-section help-contact" id="contacter-administrateur">
       <div className="help-section-heading"><span>03</span><div><h2>Contacter un administrateur</h2><p>Une remarque, une idée ou un bug à signaler ?</p></div></div>
-      <p>Vous avez envie de faire remonter quelque chose, voulez proposer des questions pour le mini-jeu ou avez remarqué un bug ? N’attendez plus et contactez Abel AUBRON, l’administrateur du site.</p>
-      <a className="help-contact-link" href="mailto:abel.aubron@gmail.com?subject=Contact%20depuis%20le%20site%20de%20g%C3%A9n%C3%A9alogie&body=Bonjour%20Abel%2C%0A%0AJe%20souhaite%20vous%20contacter%20au%20sujet%20de%20%3A%0A%0A">✉ Écrire à Abel AUBRON</a>
+      <p>Vous avez envie de faire remonter quelque chose, voulez proposer des questions pour le mini-jeu ou avez remarqué un bug ? N’attendez plus et contactez Abel AUBRON, l’administrateur du site. Si le bouton ne fonctionne pas, vous pouvez aussi envoyer un email à l’adresse suivante : abel.aubron@gmail.com</p>
+      <a className="help-contact-link" href="mailto:abel.aubron@gmail.com?subject=Contact%20depuis%20le%20site%20de%20g%C3%A9n%C3%A9alogie&body=Bonjour%20Abel%2C%0A%0A">✉ Écrire à Abel AUBRON</a>
     </section>
     <footer className="help-footer">Besoin d’autre chose ? Vous pouvez revenir à cette page à tout moment avec le bouton « Aide ».</footer>
   </main>;
